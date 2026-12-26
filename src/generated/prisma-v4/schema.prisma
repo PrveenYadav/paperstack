@@ -1,0 +1,79 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../src/generated/prisma-v4"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DocType {
+  MARKDOWN
+  HTML
+  RICHTEXT
+  PDF
+  SHEET
+  SLIDE
+  IMAGE
+  PAGE
+  CANVAS
+}
+
+model Folder {
+  id        String     @id @default(cuid())
+  userId    String
+  name      String
+  color     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  documents Document[]
+
+  @@index([userId])
+}
+
+model Tag {
+  id        String        @id @default(cuid())
+  userId    String
+  name      String
+  documents DocumentTag[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Document {
+  id          String  @id @default(cuid())
+  userId      String
+  title       String  @default("Untitled document")
+  description String  @default("")
+  type        DocType @default(MARKDOWN)
+  content     String  @default("")
+  pdfData     String?
+  mediaUrl    String?
+  favorite    Boolean @default(false)
+
+  isPublic Boolean @default(false)
+  shareId  String? @unique
+
+  folderId String?
+  folder   Folder?       @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  tags     DocumentTag[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+  @@index([userId, folderId])
+  @@index([shareId])
+}
+
+model DocumentTag {
+  documentId String
+  tagId      String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, tagId])
+}

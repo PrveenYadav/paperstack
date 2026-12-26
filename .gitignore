@@ -1,0 +1,90 @@
+See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+dependencies
+
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+testing & e2e
+
+/coverage
+/playwright-report/
+/test-results/
+/.nyc_output/
+cypress/screenshots/
+cypress/videos/
+
+next.js
+
+/.next/
+/out/
+/dist/
+
+production & build
+
+/build
+*.tgz
+*.tar.gz
+
+environment variables
+
+Ignore all env files by default, then explicitly allow templates/examples
+
+.env*
+!.env.example
+!.env.template
+
+databases & orms (prisma, drizzle, sqlite, local dumps)
+
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.sqlite
+.sqlite3
+/prisma/migrations/_local
+!.gitkeep
+
+docker & local infra
+
+docker-compose.override.yml
+.docker/
+
+misc & os files
+
+.DS_Store
+Thumbs.db
+*.pem
+*.key
+*.crt
+*.log
+
+debug
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+lerna-debug.log*
+
+vercel & deployment
+
+.vercel
+.turbo/
+
+typescript
+
+*.tsbuildinfo
+next-env.d.ts
+
+ide & editor overrides (keep .vscode/settings.json or extensions.json if shared)
+
+.idea/
+*.swp
+*.swo
