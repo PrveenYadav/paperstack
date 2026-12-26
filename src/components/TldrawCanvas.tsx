@@ -63,7 +63,11 @@ export default function TldrawCanvas({
 
   return (
     <div className="w-full h-full min-h-[460px] relative">
-      <Tldraw onMount={handleMount} hideUi={readOnly} />
+      <Tldraw
+        licenseKey={process.env.NEXT_PUBLIC_TLDRAW_LICENSE_KEY}
+        onMount={handleMount}
+        hideUi={readOnly}
+      />
     </div>
   );
 }
