@@ -87,8 +87,8 @@ export function UploadModal({
                     Drag & drop files here, or click to browse
                   </p>
                   <p className="text-xs text-[var(--muted)] mt-1">
-                    Supports Markdown, HTML, Word (.doc/.docx), Slides (.ppt/.pptx),
-                    Sheets (.csv/.xls/.xlsx), PDF, and Images
+                    Markdown, HTML, OneNote (.one), Word, Slides, Sheets, PDF,
+                    code, text, and images (videos can be embedded via URL inside notes)
                   </p>
                 </div>
               </>
@@ -121,7 +121,6 @@ export function UploadModal({
           ref={inputRef}
           type="file"
           multiple
-          accept=".md,.markdown,.html,.htm,.txt,.csv,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,image/*"
           className="hidden"
           onChange={(e) => {
             processFiles(e.target.files);
