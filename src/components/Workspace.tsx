@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import {
@@ -24,8 +24,11 @@ import {
   Image as ImageIcon,
   MoreHorizontal,
   Sparkles,
+  Lock,
+  BookmarkPlus,
+  Plus,
 } from "lucide-react";
-import { DocumentItem, FolderItem } from "@/types/paperstack";
+import { DocumentItem, FolderItem, SavedAiNote } from "@/types/paperstack";
 import {
   extractHeadingsFromHtml,
   getDocumentStats,
@@ -43,18 +46,14 @@ import { CodeEditor } from "./CodeEditor";
 import { RichTextEditor } from "./RichTextEditor";
 import { SheetEditor, parseSheetData } from "./SheetEditor";
 import { SlideViewer } from "./SlideViewer";
-import { NotionPageEditor } from "./NotionPageEditor";
+import {
+  NotionPageEditor,
+  markdownToPageBlocks,
+  parsePageBlocks,
+} from "./NotionPageEditor";
 import { ImageZoomViewer } from "./ImageZoomViewer";
 import { EmptyPdfIllustration } from "./EmptyIllustration";
-
-const TldrawCanvas = dynamic(() => import("./TldrawCanvas"), {
-  ssr: false,
-  loading: () => (
-    <div className="w-full h-full min-h-[460px] flex items-center justify-center bg-[var(--panel2)] rounded-2xl text-xs text-[var(--muted)]">
-      Loading tldraw canvas…
-    </div>
-  ),
-});
+import CanvasEditor, { detectCanvasEngine } from "./CanvasEditor";
 
 type ViewMode = "preview" | "edit" | "split";
 type WidthMode = "standard" | "wide" | "full";
@@ -99,11 +98,14 @@ export function Workspace({ documentId }: { documentId: string }) {
 
   // AI Assistant state
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiTab, setAiTab] = useState<"generate" | "saved">("generate");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiOutput, setAiOutput] = useState<string | null>(null);
   const [aiAction, setAiAction] = useState<string>("highlights");
   const [aiError, setAiError] = useState<string | null>(null);
+  const [manualNoteInput, setManualNoteInput] = useState("");
+  const [deleteAiNoteTarget, setDeleteAiNoteTarget] = useState<SavedAiNote | null>(null);
   const [tagsInput, setTagsInput] = useState(
     () => clientCache.docById[documentId]?.tags.map((t) => t.tag.name).join(", ") ?? ""
   );
@@ -539,11 +541,146 @@ export function Workspace({ documentId }: { documentId: string }) {
     }
   };
 
+  const rawAiNotes = doc?.aiNotes;
+  const savedAiNotes = useMemo<SavedAiNote[]>(() => {
+    if (!rawAiNotes) return [];
+    try {
+      const parsed = JSON.parse(rawAiNotes);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [rawAiNotes]);
+
+  const saveAiNotesImmediately = async (next: SavedAiNote[]) => {
+    if (!doc) return;
+    const serialized = JSON.stringify(next);
+    const updated = { ...doc, aiNotes: serialized };
+    setDoc(updated);
+    cacheDocument(updated);
+
+    if (isGuestDoc || !isSignedIn) {
+      updateGuestDoc(documentId, { aiNotes: serialized });
+      return;
+    }
+
+    setSaveStatus("Saving…");
+    try {
+      const res = await fetch(`/api/documents/${documentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aiNotes: serialized }),
+      });
+      if (res.ok) {
+        const savedDoc: DocumentItem = await res.json();
+        cacheDocument(savedDoc);
+        setSaveStatus("Saved");
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setAiError(
+          errData?.error || `Failed to save AI note to database (${res.status}).`
+        );
+      }
+    } catch {
+      setAiError("Failed to save AI note to database.");
+    }
+  };
+
+  const canApplyToContent =
+    doc?.type === "MARKDOWN" ||
+    doc?.type === "HTML" ||
+    doc?.type === "RICHTEXT" ||
+    doc?.type === "PAGE" ||
+    doc?.type === "SLIDE" ||
+    doc?.type === "SHEET";
+
+  const applyAiOutputToDocument = (text: string, replace = false) => {
+    if (!doc || !text.trim()) return;
+    let nextContent = doc.content || "";
+
+    if (doc.type === "HTML") {
+      const htmlSnippet = `<section class="paperstack-ai-note">\n${renderMarkdown(
+        text
+      )}\n</section>`;
+      if (replace) {
+        nextContent = `<!doctype html><html><body>\n${htmlSnippet}\n</body></html>`;
+      } else if (/<\/body>/i.test(nextContent)) {
+        nextContent = nextContent.replace(/<\/body>/i, `\n${htmlSnippet}\n</body>`);
+      } else {
+        nextContent = `${nextContent}\n${htmlSnippet}`;
+      }
+    } else if (doc.type === "RICHTEXT") {
+      const htmlSnippet = renderMarkdown(text);
+      nextContent = replace ? htmlSnippet : `${nextContent}${htmlSnippet}`;
+    } else if (doc.type === "PAGE") {
+      const newBlocks = markdownToPageBlocks(text);
+      const existingBlocks = replace ? [] : parsePageBlocks(nextContent);
+      nextContent = JSON.stringify([...existingBlocks, ...newBlocks]);
+    } else if (doc.type === "SLIDE") {
+      nextContent = replace
+        ? text
+        : nextContent.trim()
+        ? `${nextContent.trim()}\n\n---\n\n${text}`
+        : text;
+    } else if (doc.type === "SHEET") {
+      const newRows = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => [l.replace(/^[-*]\s+/, "")]);
+      const existingRows = replace ? [] : parseSheetData(nextContent);
+      nextContent = JSON.stringify([...existingRows, ...newRows]);
+    } else if (doc.type === "MARKDOWN") {
+      nextContent = replace
+        ? text
+        : nextContent.trim()
+        ? `${nextContent.trim()}\n\n${text}`
+        : text;
+    } else {
+      showToast("Saved to Document Highlights & Notes");
+      return;
+    }
+
+    const updated = { ...doc, content: nextContent };
+    setDoc(updated);
+    cacheDocument(updated);
+    scheduleSave({ content: nextContent });
+    showToast(replace ? "Replaced note content" : "Appended AI output to note");
+  };
+
+  const handleSaveAiResponse = (
+    kind: SavedAiNote["kind"],
+    content: string,
+    prompt?: string,
+    silent = false
+  ) => {
+    if (!content.trim()) return;
+    const entry: SavedAiNote = {
+      id: `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      prompt: prompt?.trim() || undefined,
+      content: content.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    void saveAiNotesImmediately([entry, ...savedAiNotes]);
+    if (!silent) showToast("Saved to document highlights & notes");
+  };
+
+  const handleDeleteSavedAiNote = (noteId: string) => {
+    void saveAiNotesImmediately(savedAiNotes.filter((n) => n.id !== noteId));
+    showToast("Removed saved note");
+  };
+
   const runAiAssistant = async (
     action: "highlights" | "structure" | "continue",
     customPrompt?: string
   ) => {
     if (!doc) return;
+    if (!isSignedIn) {
+      setAiError("Please sign in to use Gemini AI features.");
+      return;
+    }
+    setAiTab("generate");
     setAiAction(action);
     setAiLoading(true);
     setAiError(null);
@@ -562,7 +699,16 @@ export function Workspace({ documentId }: { documentId: string }) {
       if (!res.ok) {
         setAiError(data.error || "AI request failed");
       } else {
-        setAiOutput(data.result || "");
+        const resultText = data.result || "";
+        setAiOutput(resultText);
+        if (resultText.trim()) {
+          handleSaveAiResponse(
+            action,
+            resultText,
+            action === "continue" ? customPrompt || aiPrompt : undefined,
+            true
+          );
+        }
       }
     } catch {
       setAiError("Failed to connect to AI service");
@@ -1005,7 +1151,11 @@ export function Workspace({ documentId }: { documentId: string }) {
                   : doc.type === "PAGE"
                   ? "BLOCK PAGE EDITOR"
                   : doc.type === "CANVAS"
-                  ? "TLDRAW CANVAS"
+                  ? detectCanvasEngine(doc.content) === "miro"
+                    ? "MIRO BOARD"
+                    : detectCanvasEngine(doc.content) === "excalidraw"
+                    ? "EXCALIDRAW CANVAS"
+                    : "TLDRAW CANVAS"
                   : doc.type === "SLIDE"
                   ? "SLIDES MARKDOWN (--- BETWEEN SLIDES)"
                   : "CODEMIRROR EDITOR"}
@@ -1055,7 +1205,7 @@ export function Workspace({ documentId }: { documentId: string }) {
               </div>
             ) : doc.type === "CANVAS" ? (
               <div className="flex-1 flex flex-col min-h-0">
-                <TldrawCanvas
+                <CanvasEditor
                   value={doc.content}
                   onChange={(json) => {
                     const updated = { ...doc, content: json };
@@ -1354,7 +1504,7 @@ export function Workspace({ documentId }: { documentId: string }) {
                         : "min-h-[520px] rounded-[16px] border border-[var(--line)] shadow-[var(--shadow)]"
                     }`}
                   >
-                    <TldrawCanvas
+                    <CanvasEditor
                       value={doc.content}
                       readOnly={mode === "split"}
                       onChange={(json) => {
@@ -1499,11 +1649,11 @@ export function Workspace({ documentId }: { documentId: string }) {
 
       {/* Gemini AI Assistant Drawer */}
       {aiOpen && !focusMode && (
-        <div className="fixed right-4 top-[68px] bottom-4 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-[var(--panel)] border border-[var(--line)] rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden">
+        <div className="fixed inset-x-3 top-[64px] bottom-3 sm:left-auto sm:right-4 sm:top-[68px] sm:bottom-4 sm:w-96 bg-[var(--panel)] border border-[var(--line)] rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--accent-light)]/50">
             <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--accent)]">
               <Sparkles className="w-4 h-4" />
-              <span>GEMINI AI ASSISTANT</span>
+              <span>GEMINI AI & HIGHLIGHTS</span>
             </div>
             <button
               onClick={() => setAiOpen(false)}
@@ -1513,86 +1663,295 @@ export function Workspace({ documentId }: { documentId: string }) {
             </button>
           </div>
 
-          <div className="p-3 border-b border-[var(--line)] grid grid-cols-2 gap-2">
+          <div className="px-3 pt-2 border-b border-[var(--line)] flex gap-1.5 bg-[var(--panel2)]/40">
             <button
-              onClick={() => runAiAssistant("highlights")}
-              disabled={aiLoading}
-              className="px-3 py-2 rounded-xl bg-[var(--panel2)] border border-[var(--line)] text-xs font-semibold hover:border-[var(--accent)] text-left"
+              onClick={() => setAiTab("generate")}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg border-b-2 transition ${
+                aiTab === "generate"
+                  ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--panel)]"
+                  : "border-transparent text-[var(--muted)] hover:text-[var(--text)]"
+              }`}
             >
-              ✦ Key Highlights
+              AI Assistant
             </button>
             <button
-              onClick={() => runAiAssistant("structure")}
-              disabled={aiLoading}
-              className="px-3 py-2 rounded-xl bg-[var(--panel2)] border border-[var(--line)] text-xs font-semibold hover:border-[var(--accent)] text-left"
+              onClick={() => setAiTab("saved")}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg border-b-2 transition ${
+                aiTab === "saved"
+                  ? "border-[var(--accent)] text-[var(--accent)] bg-[var(--panel)]"
+                  : "border-transparent text-[var(--muted)] hover:text-[var(--text)]"
+              }`}
             >
-              ▤ Structure Note
-            </button>
-          </div>
-
-          <div className="p-3 border-b border-[var(--line)] flex gap-1.5">
-            <input
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") runAiAssistant("continue");
-              }}
-              placeholder="Ask AI to write or expand…"
-              className="flex-1 px-3 py-1.5 rounded-lg bg-[var(--panel2)] border border-[var(--line)] text-xs outline-none focus:border-[var(--accent)]"
-            />
-            <button
-              onClick={() => runAiAssistant("continue")}
-              disabled={aiLoading}
-              className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold disabled:opacity-50"
-            >
-              Go
+              Saved Notes ({savedAiNotes.length})
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto subtle-scrollbar p-4 text-xs leading-relaxed">
-            {aiLoading ? (
-              <div className="flex items-center justify-center gap-2 py-10 text-[var(--muted)]">
-                <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
-                <span>Thinking with Gemini…</span>
-              </div>
-            ) : aiError ? (
-              <div className="p-3 rounded-xl bg-[var(--danger)]/10 text-[var(--danger)] font-medium">
-                {aiError}
-              </div>
-            ) : aiOutput ? (
-              <div className="space-y-3">
-                <div
-                  className="prose !p-0 !border-0 !shadow-none !bg-transparent text-xs"
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(aiOutput) }}
-                />
-                {(aiAction === "structure" || aiAction === "continue") && (
-                  <button
-                    onClick={() => {
-                      const nextContent =
-                        aiAction === "structure"
-                          ? aiOutput
-                          : `${doc.content || ""}\n\n${aiOutput}`;
-                      const updated = { ...doc, content: nextContent };
-                      setDoc(updated);
-                      cacheDocument(updated);
-                      scheduleSave({ content: nextContent });
-                      showToast("Applied AI output to note");
-                    }}
-                    className="w-full py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold"
-                  >
-                    {aiAction === "structure"
-                      ? "Replace Note with Structured Version"
-                      : "Append to Note"}
-                  </button>
-                )}
+          {aiTab === "generate" ? (
+            !isSignedIn ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[var(--accent-light)] text-[var(--accent)] grid place-items-center">
+                  <Lock className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-bold">Sign in required for Gemini AI</p>
+                <p className="text-xs text-[var(--muted)]">
+                  Sign in to generate highlights, structure notes, and save AI insights directly to your documents.
+                </p>
+                <Link
+                  href="/sign-in"
+                  className="px-4 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold"
+                >
+                  Sign in
+                </Link>
               </div>
             ) : (
-              <p className="text-[var(--muted)] text-center py-8">
-                Click <strong>Key Highlights</strong> to summarize this note,{" "}
-                <strong>Structure Note</strong> to organize it, or type a prompt
-                above to write with Gemini.
-              </p>
-            )}
+              <>
+                <div className="p-3 border-b border-[var(--line)] grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => runAiAssistant("highlights")}
+                    disabled={aiLoading}
+                    className="px-3 py-2 rounded-xl bg-[var(--panel2)] border border-[var(--line)] text-xs font-semibold hover:border-[var(--accent)] text-left"
+                  >
+                    ✦ Key Highlights
+                  </button>
+                  <button
+                    onClick={() => runAiAssistant("structure")}
+                    disabled={aiLoading}
+                    className="px-3 py-2 rounded-xl bg-[var(--panel2)] border border-[var(--line)] text-xs font-semibold hover:border-[var(--accent)] text-left"
+                  >
+                    ▤ Structure Note
+                  </button>
+                </div>
+
+                <div className="p-3 border-b border-[var(--line)] flex gap-1.5">
+                  <input
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") runAiAssistant("continue");
+                    }}
+                    placeholder="Ask AI to write or expand…"
+                    className="flex-1 px-3 py-1.5 rounded-lg bg-[var(--panel2)] border border-[var(--line)] text-xs outline-none focus:border-[var(--accent)]"
+                  />
+                  <button
+                    onClick={() => runAiAssistant("continue")}
+                    disabled={aiLoading}
+                    className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold disabled:opacity-50"
+                  >
+                    Go
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto subtle-scrollbar p-4 text-xs leading-relaxed">
+                  {aiError && (
+                    <div className="mb-3 p-3 rounded-xl bg-[var(--danger)]/10 text-[var(--danger)] font-medium">
+                      {aiError}
+                    </div>
+                  )}
+                  {aiLoading ? (
+                    <div className="flex items-center justify-center gap-2 py-10 text-[var(--muted)]">
+                      <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
+                      <span>Thinking with Gemini…</span>
+                    </div>
+                  ) : aiOutput ? (
+                    <div className="space-y-3">
+                      <div
+                        className="prose !p-0 !border-0 !shadow-none !bg-transparent text-xs"
+                        dangerouslySetInnerHTML={{ __html: renderMarkdown(aiOutput) }}
+                      />
+                      <div className="grid grid-cols-1 gap-2 pt-2 border-t border-[var(--line)]">
+                        <div className="text-[11px] font-semibold text-emerald-500 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Auto-saved to Saved Notes ({savedAiNotes.length})</span>
+                        </div>
+                        {canApplyToContent && (
+                          <button
+                            onClick={() =>
+                              applyAiOutputToDocument(
+                                aiOutput,
+                                aiAction === "structure"
+                              )
+                            }
+                            className="w-full py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold"
+                          >
+                            {aiAction === "structure"
+                              ? "Replace Note with Structured Version"
+                              : doc.type === "HTML"
+                              ? "Append as HTML Section"
+                              : doc.type === "PAGE"
+                              ? "Append as Notion Blocks"
+                              : doc.type === "SLIDE"
+                              ? "Append as New Slide"
+                              : "Append to Note"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[var(--muted)] text-center py-8">
+                      Click <strong>Key Highlights</strong> to summarize this note,{" "}
+                      <strong>Structure Note</strong> to organize it, or type a prompt
+                      above to write with Gemini.
+                    </p>
+                  )}
+                </div>
+              </>
+            )
+          ) : (
+            <div className="flex-1 flex flex-col overflow-hidden">
+              <div className="p-3 border-b border-[var(--line)] space-y-2">
+                <textarea
+                  value={manualNoteInput}
+                  onChange={(e) => setManualNoteInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      (e.metaKey || e.ctrlKey) &&
+                      e.key === "Enter" &&
+                      manualNoteInput.trim()
+                    ) {
+                      e.preventDefault();
+                      handleSaveAiResponse("note", manualNoteInput);
+                      setManualNoteInput("");
+                    }
+                  }}
+                  rows={3}
+                  placeholder={"Write a multi-line note or highlight (Markdown supported)…\nExample: **Key point**, - bullet, `code`"}
+                  className="w-full px-3 py-2 rounded-lg bg-[var(--panel2)] border border-[var(--line)] text-xs outline-none focus:border-[var(--accent)] resize-y leading-relaxed"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-[var(--muted)]">
+                    Markdown supported • Ctrl+Enter to save
+                  </span>
+                  <button
+                    onClick={() => {
+                      if (!manualNoteInput.trim()) return;
+                      handleSaveAiResponse("note", manualNoteInput);
+                      setManualNoteInput("");
+                    }}
+                    disabled={!manualNoteInput.trim()}
+                    className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Save Note</span>
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto subtle-scrollbar p-3 space-y-2.5">
+                {savedAiNotes.length === 0 ? (
+                  <p className="text-xs text-[var(--muted)] text-center py-8">
+                    No saved highlights or AI notes yet for this document.
+                  </p>
+                ) : (
+                  savedAiNotes.map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-3 rounded-xl bg-[var(--panel2)] border border-[var(--line)] space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--accent-light)] text-[var(--accent)]">
+                          {item.kind === "highlights"
+                            ? "Highlights"
+                            : item.kind === "structure"
+                            ? "Structured"
+                            : item.kind === "continue"
+                            ? "AI Response"
+                            : "Note / Highlight"}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(item.content);
+                              showToast("Copied to clipboard");
+                            }}
+                            title="Copy"
+                            className="p-1 rounded hover:bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--text)]"
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                          {canApplyToContent && (
+                            <button
+                              onClick={() => applyAiOutputToDocument(item.content, false)}
+                              title="Append to note"
+                              className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--panel)] border border-[var(--line)] hover:border-[var(--accent)]"
+                            >
+                              Append
+                            </button>
+                          )}
+                          <button
+                            onClick={() => setDeleteAiNoteTarget(item)}
+                            title="Delete"
+                            className="p-1 rounded hover:bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--danger)]"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                      {item.prompt && (
+                        <p className="text-[11px] text-[var(--muted)] italic">
+                          Prompt: {item.prompt}
+                        </p>
+                      )}
+                      <div
+                        className="prose !p-0 !border-0 !shadow-none !bg-transparent text-xs"
+                        dangerouslySetInnerHTML={{ __html: renderMarkdown(item.content) }}
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Delete Saved AI Note / Highlight Confirmation Modal */}
+      {deleteAiNoteTarget && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setDeleteAiNoteTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-[var(--panel)] border border-[var(--line)] rounded-2xl p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm">Delete saved note?</h3>
+              <button
+                onClick={() => setDeleteAiNoteTarget(null)}
+                className="p-1 rounded-lg hover:bg-[var(--panel2)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--muted)] leading-relaxed">
+              This will permanently remove this saved{" "}
+              <span className="font-semibold text-[var(--text)]">
+                {deleteAiNoteTarget.kind === "highlights"
+                  ? "Highlights"
+                  : deleteAiNoteTarget.kind === "structure"
+                  ? "Structured Note"
+                  : deleteAiNoteTarget.kind === "continue"
+                  ? "AI Response"
+                  : "Note / Highlight"}
+              </span>{" "}
+              from this document.
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                onClick={() => setDeleteAiNoteTarget(null)}
+                className="px-3.5 py-2 rounded-xl border border-[var(--line)] text-xs font-semibold hover:bg-[var(--panel2)]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  handleDeleteSavedAiNote(deleteAiNoteTarget.id);
+                  setDeleteAiNoteTarget(null);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-[var(--danger)] text-white text-xs font-semibold hover:opacity-90"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}
