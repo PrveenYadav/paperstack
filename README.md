@@ -18,11 +18,21 @@
 
 **Write locally without friction. Sign in to sync. Share what matters.**
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-paperstack--pro.vercel.app-5b5ce2?style=for-the-badge&logo=vercel&logoColor=white)](https://paperstack-pro.vercel.app)
+
 [Overview](#-overview) · [Features](#-features) · [Quick Start](#-quick-start) · [Document Types](#-document-types) · [Configuration](#-configuration) · [Architecture](#-architecture) · [API Reference](#-api-reference) · [Troubleshooting](#-troubleshooting)
 
 </div>
 
 ---
+
+## 🌐 Live Deployment
+
+Try Paperstack online:
+
+### [**Open Paperstack Live →**](https://paperstack-pro.vercel.app)
+
+>  The live deployment may require Clerk authentication and configured environment services for cloud documents, image uploads, and AI features.
 
 ## ✨ Overview
 
@@ -57,22 +67,21 @@
 | :--- | :--- |
 | **Local-first guest mode** | Start immediately; documents and folders remain in browser storage until you sign in |
 | **Cloud sync** | Automatically import pending guest documents into PostgreSQL after first sign-in |
-| **Nine document formats** | Markdown, HTML, rich text, PDF, spreadsheet, slides, image, block page, and tldraw canvas |
-| **Library organization** | Search, filter, favorite, pin, sort, group into folders, and label with tags |
+| **Nine document formats** | Markdown, HTML, rich text, PDF, spreadsheet, slides, image, Notion-style block page, and visual canvas (Excalidraw, Miro/Fabric.js, tldraw) |
+| **Library organization** | Multi-term relevance search (`⌘K` / `/`) with quick-jump dropdown, collapsible **Pinned** & **Recent Library** sections, sidebar note counts, folders, favorites, and auto-cleaned tags |
+| **4 full design systems** | Switch between **Publishing Desk** *(default)*, **Classic Studio**, **Bento Archive**, and **Neo Terminal** with zero-flash theme loading |
 | **Flexible workspace** | Switch grid density or list mode, preview/edit/split modes, zoom, width, and focus mode |
 | **Markdown authoring** | CodeMirror 6 editor with markdown syntax support and live HTML rendering |
 | **HTML authoring** | Sandboxed HTML preview with code and split-view editing |
 | **Rich text** | Tiptap formatting experience with links and underline support |
-| **PDF workflow** | Upload PDFs, preview them in the workspace, and print/export from the browser |
-| **Office imports** | Import `.docx` as rich HTML and `.pptx` text as slide Markdown |
+| **PDF & universal imports** | Drag-and-drop PDF, Image, DOCX, PPTX, code, text, binary docs, and safe Microsoft OneNote (`.one`) text extraction (videos embedded via URL) |
 | **Images** | Upload through ImageKit or store an external media URL |
-| **Block pages** | Create Notion-style block content with headings, lists, checks, quotes, code, and dividers |
-| **Visual canvas** | Create diagrams and sketches with tldraw |
-| **Gemini AI** | Generate highlights, restructure notes, continue writing, or draft a new document |
+| **Notion-style block pages** | Slash commands (`/`), Markdown shortcuts, keyboard navigation (`Enter`, `Backspace`, `Tab`, `Ctrl+D`), syntax-highlighted code blocks, to-do progress bar, nested toggles, tables, Turn Into menu, and drag-and-drop |
+| **3 visual canvas engines** | **Excalidraw** *(default, license-free)*, **Miro Board** (*Fabric.js v7* with drag & drop, sticky notes, task cards, shapes, images, templates, PNG/SVG export), and optional **tldraw** |
+| **Gemini AI & saved notes** | Auth-gated AI highlights, restructuring, drafting, and Q&A — auto-saved per document (`aiNotes`) with multi-line Markdown notes, delete confirmation modals, and format-aware append/apply |
 | **Public sharing** | Publish cloud documents through read-only share links |
 | **Backup tools** | Export and restore the library in JSON form |
-| **Responsive UI** | Desktop and mobile navigation, modals, menus, and workspace controls |
-| **Dark and light themes** | Theme preference with a persistent provider |
+| **Responsive UI** | Adaptive desktop, tablet, and mobile headers, bottom docks, and modals |
 
 <details>
 <summary><strong>🔎 Explore the library workflow</strong></summary>
@@ -180,7 +189,8 @@ Create or sign in through Clerk, or remain in guest mode to keep documents in `l
 | `NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY` | Optional | ImageKit public key |
 | `IMAGEKIT_PRIVATE_KEY` | Optional | Server-side ImageKit private key |
 | `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` | Optional | ImageKit delivery endpoint |
-| `GEMINI_API_KEY` | Optional | Enables Gemini AI actions |
+| `GEMINI_API_KEY` | Optional | Enables auth-gated Gemini AI actions |
+| `NEXT_PUBLIC_TLDRAW_LICENSE_KEY` | Optional | License key if using the optional tldraw canvas engine in production (Excalidraw & Miro Board need no key) |
 
 Example:
 
@@ -266,7 +276,7 @@ The API uses a 60-second sliding window limited to **15 requests per key or IP**
 | `SLIDE` | 🎞️ | Markdown slide viewer | Presentation outline |
 | `IMAGE` | 🖼️ | Image zoom/viewer | ImageKit upload or media URL |
 | `PAGE` | 🧱 | Block page editor | Empty block page |
-| `CANVAS` | 🎨 | tldraw visual canvas | Empty canvas |
+| `CANVAS` | 🎨 | **Excalidraw** *(default)*, **Miro Board** (Fabric.js v7), or **tldraw** | Engine-tagged canvas JSON |
 
 <details>
 <summary><strong>📝 Markdown</strong></summary>
@@ -430,7 +440,7 @@ flowchart TD
 | ORM | Prisma 6 with generated client |
 | Markdown/HTML | CodeMirror 6 |
 | Rich text | Tiptap |
-| Canvas | tldraw |
+| Canvas | Excalidraw (default), Fabric.js v7 (Miro Board), and optional tldraw |
 | Image delivery | ImageKit |
 | AI | Google Gemini API |
 | Document imports | Mammoth and JSZip |
@@ -463,6 +473,9 @@ paperstack/
 │   │   ├── SheetEditor.tsx
 │   │   ├── SlideViewer.tsx
 │   │   ├── NotionPageEditor.tsx
+│   │   ├── CanvasEditor.tsx   # Unified Excalidraw / Miro / tldraw switcher
+│   │   ├── ExcalidrawCanvas.tsx
+│   │   ├── MiroBoard.tsx      # Fabric.js v7 infinite board
 │   │   └── TldrawCanvas.tsx
 │   ├── lib/
 │   │   ├── localStore.ts      # Guest storage
@@ -505,6 +518,7 @@ erDiagram
         string content
         string pdfData
         string mediaUrl
+        string aiNotes
         boolean favorite
         boolean isPublic
         string shareId
@@ -678,6 +692,7 @@ npm run start
 <summary><strong>❌ Gemini actions return 503 or 429</strong></summary>
 
 - `503` means `GEMINI_API_KEY` is missing or invalid.
+- `401` means you are signed out (Gemini AI is available to authenticated users only).
 - `429` means the in-memory 15-request-per-minute limit was reached.
 - Wait for the reported retry period, or restart the server to reset the in-memory limiter.
 
@@ -710,11 +725,18 @@ npx prisma db push
 </details>
 
 <details>
-<summary><strong>❌ A DOCX or PPTX import looks incomplete</strong></summary>
+<summary><strong>❌ Prisma reports `EPERM: operation not permitted` on Windows during `npm run build` or `prisma generate`</strong></summary>
+
+On Windows, a running `npm run dev` server keeps `node_modules\.prisma\client\query_engine-windows.dll.node` locked in memory. Stop `npm run dev` (`Ctrl+C`), then run `npm run build` (or run `npx next build` directly while `dev` is running). This does not occur on Linux/Vercel builds.
+
+</details>
+
+<details>
+<summary><strong>❌ A OneNote (`.one`), DOCX, or PPTX import looks incomplete</strong></summary>
 
 - DOCX conversion uses Mammoth and returns HTML.
 - PPTX conversion extracts slide text and may not preserve images, complex layouts, animations, or embedded media.
-- The parser intentionally provides a useful fallback document if conversion fails.
+- Microsoft OneNote (`.one`, `.onetoc2`, `.onepkg`) is a closed proprietary binary format; Paperstack safely extracts readable UTF-16LE/UTF-8 text into a Rich Text document. For exact visual fidelity, export from OneNote via **File → Export → PDF / Word (.docx) / Single File Web Page (.html)**.
 
 </details>
 
@@ -797,18 +819,12 @@ No. The core app can run in guest mode. Clerk, PostgreSQL, ImageKit, and Gemini 
 
 ---
 
-## 📜 License
-
-No license is currently specified in this repository. Check with the repository owner before using this project in a commercial or distributed application.
-
----
-
 <div align="center">
 
 **Paperstack**
 
 *Capture it. Organize it. Make it yours.*
 
-Built with Next.js, React, PostgreSQL, Clerk, Prisma, CodeMirror, Tiptap, tldraw, ImageKit, and Gemini.
+Built with Next.js, React, PostgreSQL, Clerk, Prisma, CodeMirror, Tiptap, Excalidraw, Fabric.js, tldraw, ImageKit, etc.
 
 </div>
