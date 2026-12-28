@@ -28,6 +28,7 @@ import {
 import { EditFolderModal } from "./FolderModal";
 import {
   ACCENT_PALETTES,
+  DESIGN_PRESETS,
   FONT_PRESETS,
   FONT_SIZE_PRESETS,
   THEME_PRESETS,
@@ -74,10 +75,12 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const {
     theme,
+    designPreset,
     themePreset,
     accentId,
     fontPreset,
     fontSizePreset,
+    setDesignPreset,
     setThemePreset,
     setAccentId,
     setFontPreset,
@@ -109,18 +112,18 @@ export function SettingsModal({
           >
             <Menu className="w-4 h-4" />
           </button>
-          <div className="w-10 h-10 rounded-[12px] overflow-hidden shrink-0 shadow-sm">
+          <div className="w-9 h-9 md:w-10 md:h-10 rounded-[12px] overflow-hidden shrink-0 shadow-sm">
             <img
               src="/paperstack_icon.svg"
               alt="Paperstack"
               className="w-full h-full object-cover scale-125"
             />
           </div>
-          <div>
-            <h2 className="text-sm md:text-base font-bold leading-tight">
-              Account & Workspace Settings
+          <div className="min-w-0">
+            <h2 className="text-sm md:text-base font-bold leading-tight truncate">
+              Account &amp; Settings
             </h2>
-            <p className="text-[11px] text-[var(--muted)]">
+            <p className="hidden sm:block text-[11px] text-[var(--muted)] truncate">
               Themes, palettes, fonts, folders, and backups
             </p>
           </div>
@@ -128,9 +131,9 @@ export function SettingsModal({
 
         <button
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--panel)] text-xs font-semibold hover:border-[var(--accent)]"
+          className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--panel)] text-xs font-semibold hover:border-[var(--accent)] whitespace-nowrap shrink-0"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
           <span>Back to Notes</span>
         </button>
       </header>
@@ -238,7 +241,7 @@ export function SettingsModal({
                 </div>
                 <button
                   onClick={toggleTheme}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] text-xs font-semibold hover:border-[var(--accent)]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] text-xs font-semibold hover:border-[var(--accent)] whitespace-nowrap shrink-0"
                 >
                   {theme === "dark" ? (
                     <>
@@ -258,6 +261,65 @@ export function SettingsModal({
 
           {tab === "appearance" && (
             <div className="space-y-7">
+              {/* Design System Switcher */}
+              <div>
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)] mb-3">
+                  Design System (Whole Workspace)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {DESIGN_PRESETS.map((d) => {
+                    const active = designPreset === d.id;
+                    return (
+                      <button
+                        key={d.id}
+                        onClick={() => setDesignPreset(d.id)}
+                        className={`p-4 rounded-2xl border text-left transition ${
+                          active
+                            ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/25"
+                            : "border-[var(--line)] hover:border-[var(--line-strong)]"
+                        }`}
+                        style={{ background: d.bg, color: d.text }}
+                      >
+                        <div
+                          className="rounded-xl border p-3 mb-3 flex items-center justify-between gap-3"
+                          style={{
+                            background: d.panel,
+                            borderColor: "rgba(128,128,128,0.22)",
+                          }}
+                        >
+                          <span
+                            className="text-xl font-bold leading-none"
+                            style={{ fontFamily: d.fontSample }}
+                          >
+                            Aa
+                          </span>
+                          <span
+                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-white"
+                            style={{ background: d.accent }}
+                          >
+                            + New Note
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-sm font-bold">{d.name}</div>
+                          {active && (
+                            <span
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white"
+                              style={{ background: d.accent }}
+                            >
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] opacity-75 mt-0.5">
+                          {d.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* 4 Modern Themes */}
               <div>
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)] mb-3">

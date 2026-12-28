@@ -9,8 +9,13 @@ export async function GET() {
   }
 
   try {
+    // Clean up orphaned tags that no longer belong to any document
+    await prisma.tag.deleteMany({
+      where: { userId, documents: { none: {} } },
+    });
+
     const tags = await prisma.tag.findMany({
-      where: { userId },
+      where: { userId, documents: { some: {} } },
       include: { _count: { select: { documents: true } } },
       orderBy: { name: "asc" },
     });

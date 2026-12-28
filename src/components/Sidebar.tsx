@@ -40,6 +40,7 @@ interface SidebarProps {
   onSelectFilter: (filter: NavFilter) => void;
   folders: FolderItem[];
   tags: TagItem[];
+  counts?: Record<string, number>;
   onOpenCreateFolder: () => void;
   onRequestDeleteFolder: (folder: FolderItem) => void;
   onDropDocToFolder: (docId: string, folderId: string | null) => void;
@@ -59,6 +60,7 @@ export function Sidebar({
   onSelectFilter,
   folders,
   tags,
+  counts,
   onOpenCreateFolder,
   onRequestDeleteFolder,
   onDropDocToFolder,
@@ -70,7 +72,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
-  const [sidebarW, setSidebarW] = useState(260);
+  const [sidebarW, setSidebarW] = useState(284);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
   const resizerRef = useRef<HTMLDivElement>(null);
@@ -79,7 +81,7 @@ export function Sidebar({
     const saved = localStorage.getItem(SIDEBAR_KEY);
     if (saved) {
       const w = parseInt(saved, 10);
-      if (w >= 190 && w <= 460) {
+      if (w >= 230 && w <= 460) {
         setSidebarW(w);
         document.documentElement.style.setProperty("--sidebar-w", `${w}px`);
       }
@@ -95,7 +97,7 @@ export function Sidebar({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return;
-    const newW = Math.min(460, Math.max(190, e.clientX));
+    const newW = Math.min(460, Math.max(230, e.clientX));
     setSidebarW(newW);
     document.documentElement.style.setProperty("--sidebar-w", `${newW}px`);
     localStorage.setItem(SIDEBAR_KEY, String(newW));
@@ -131,26 +133,26 @@ export function Sidebar({
   const sidebarBody = (
     <>
       {/* Brand */}
-      <div className="flex items-center justify-between px-2 pb-4 shrink-0">
-        <div className="flex items-center gap-2.5 font-extrabold text-xl tracking-tight">
-          <div className="w-10 h-10 rounded-[12px] overflow-hidden shrink-0 shadow-md">
+      <div className="flex items-center justify-between gap-2 px-2 pb-4 shrink-0">
+        <div className="flex items-center gap-2 font-extrabold text-lg tracking-tight min-w-0">
+          <div className="w-9 h-9 rounded-[11px] overflow-hidden shrink-0 shadow-md">
             <img
               src="/paperstack_icon.svg"
               alt="Paperstack"
               className="w-full h-full object-cover scale-125"
             />
           </div>
-          <span>Paperstack</span>
+          <span className="font-editorial truncate">Paperstack</span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {!isSignedIn && (
             <Link
               href="/sign-in"
               title="Sign in to sync"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--accent-light)] text-[var(--accent)] text-xs font-bold hover:opacity-90"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--accent-light)] text-[var(--accent)] text-xs font-bold whitespace-nowrap shrink-0 hover:opacity-90"
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>Sign in</span>
             </Link>
           )}
@@ -167,22 +169,23 @@ export function Sidebar({
       {/* Scrollable Primary Navigation (All Notes -> Favorites) */}
       <nav className="grid gap-1 max-h-[38vh] overflow-y-auto subtle-scrollbar pr-1 shrink-0">
         {[
-          { label: "All Notes", icon: LayoutGrid, filter: { kind: "all" } as NavFilter, active: isNavActive("all") },
-          { label: "Pinned", icon: Pin, filter: { kind: "pinned" } as NavFilter, active: isNavActive("pinned") },
-          { label: "Favorites", icon: Star, filter: { kind: "favorites" } as NavFilter, active: isNavActive("favorites") },
-          { label: "Pages", icon: Blocks, filter: { kind: "type", value: "PAGE" } as NavFilter, active: isNavActive("type", "PAGE") },
-          { label: "Canvas", icon: PenTool, filter: { kind: "type", value: "CANVAS" } as NavFilter, active: isNavActive("type", "CANVAS") },
-          { label: "Markdown", icon: FileText, filter: { kind: "type", value: "MARKDOWN" } as NavFilter, active: isNavActive("type", "MARKDOWN") },
-          { label: "HTML", icon: FileCode2, filter: { kind: "type", value: "HTML" } as NavFilter, active: isNavActive("type", "HTML") },
-          { label: "Docs", icon: Type, filter: { kind: "type", value: "RICHTEXT" } as NavFilter, active: isNavActive("type", "RICHTEXT") },
-          { label: "Sheets", icon: Table2, filter: { kind: "type", value: "SHEET" } as NavFilter, active: isNavActive("type", "SHEET") },
-          { label: "Slides", icon: Presentation, filter: { kind: "type", value: "SLIDE" } as NavFilter, active: isNavActive("type", "SLIDE") },
-          { label: "Images", icon: ImageIcon, filter: { kind: "type", value: "IMAGE" } as NavFilter, active: isNavActive("type", "IMAGE") },
-          { label: "PDF", icon: FileSpreadsheet, filter: { kind: "type", value: "PDF" } as NavFilter, active: isNavActive("type", "PDF") },
+          { label: "All Notes", countKey: "all", icon: LayoutGrid, filter: { kind: "all" } as NavFilter, active: isNavActive("all") },
+          { label: "Pinned", countKey: "pinned", icon: Pin, filter: { kind: "pinned" } as NavFilter, active: isNavActive("pinned") },
+          { label: "Favorites", countKey: "favorites", icon: Star, filter: { kind: "favorites" } as NavFilter, active: isNavActive("favorites") },
+          { label: "Pages", countKey: "PAGE", icon: Blocks, filter: { kind: "type", value: "PAGE" } as NavFilter, active: isNavActive("type", "PAGE") },
+          { label: "Canvas", countKey: "CANVAS", icon: PenTool, filter: { kind: "type", value: "CANVAS" } as NavFilter, active: isNavActive("type", "CANVAS") },
+          { label: "Markdown", countKey: "MARKDOWN", icon: FileText, filter: { kind: "type", value: "MARKDOWN" } as NavFilter, active: isNavActive("type", "MARKDOWN") },
+          { label: "HTML", countKey: "HTML", icon: FileCode2, filter: { kind: "type", value: "HTML" } as NavFilter, active: isNavActive("type", "HTML") },
+          { label: "Docs", countKey: "RICHTEXT", icon: Type, filter: { kind: "type", value: "RICHTEXT" } as NavFilter, active: isNavActive("type", "RICHTEXT") },
+          { label: "Sheets", countKey: "SHEET", icon: Table2, filter: { kind: "type", value: "SHEET" } as NavFilter, active: isNavActive("type", "SHEET") },
+          { label: "Slides", countKey: "SLIDE", icon: Presentation, filter: { kind: "type", value: "SLIDE" } as NavFilter, active: isNavActive("type", "SLIDE") },
+          { label: "Images", countKey: "IMAGE", icon: ImageIcon, filter: { kind: "type", value: "IMAGE" } as NavFilter, active: isNavActive("type", "IMAGE") },
+          { label: "PDF", countKey: "PDF", icon: FileSpreadsheet, filter: { kind: "type", value: "PDF" } as NavFilter, active: isNavActive("type", "PDF") },
         ].map((item) => {
           const Icon = item.icon;
           const isAllNotesDrop = item.label === "All Notes";
           const isDropHovered = isAllNotesDrop && dragOverFolderId === "__none__";
+          const count = counts?.[item.countKey];
           return (
             <button
               key={item.label}
@@ -213,7 +216,12 @@ export function Sidebar({
               }`}
             >
               <Icon className={`w-4 h-4 shrink-0 ${item.active ? "text-[var(--accent)]" : ""}`} />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate flex-1 text-left">{item.label}</span>
+              {typeof count === "number" && (
+                <span className="text-[11px] font-mono opacity-65 tabular-nums">
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}

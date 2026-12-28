@@ -51,6 +51,7 @@ model Document {
   content     String        @default("")
   pdfData     String?
   mediaUrl    String?
+  aiNotes     String        @default("[]")
   favorite    Boolean       @default(false)
 
   isPublic    Boolean       @default(false)

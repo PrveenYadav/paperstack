@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { ensureStarterDocuments } from "@/lib/seed";
-import { DocType, Prisma } from "@/generated/prisma-v4";
+import { DocType, Prisma } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
   const { userId } = await auth();

@@ -15,7 +15,7 @@
   --danger: #e04455;
   --shadow: 0 18px 55px rgba(25, 28, 38, 0.08);
   --r: 18px;
-  --sidebar-w: 260px;
+  --sidebar-w: 284px;
   --split-pos: 50%;
   --zoom-val: 100%;
 }
@@ -76,6 +76,116 @@
   --accent-fg: #09090b;
   --accent-light: #27272a;
   --shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+/* Publishing Desk (Editorial) Design System — Default */
+[data-design="editorial"] {
+  --bg: #f8f5ef;
+  --panel: #fffdf9;
+  --panel2: #f1ece3;
+  --panel3: #e8e1d5;
+  --text: #1f1c18;
+  --muted: #766e63;
+  --line: #e6dfd3;
+  --line-strong: #d5cbb8;
+  --accent: #b84414;
+  --accent-fg: #fffdf9;
+  --accent-light: #faece4;
+  --heading-font: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --shadow: 0 10px 30px rgba(42, 32, 18, 0.05);
+}
+
+[data-design="editorial"][data-theme="dark"],
+[data-design="editorial"][data-theme="slate"],
+[data-design="editorial"][data-theme="zinc"] {
+  --bg: #15120f;
+  --panel: #1e1a16;
+  --panel2: #27221d;
+  --panel3: #332c25;
+  --text: #f5efe6;
+  --muted: #a39889;
+  --line: #332d26;
+  --line-strong: #453d34;
+  --accent: #e0652f;
+  --accent-fg: #fffdf9;
+  --accent-light: #2e1f18;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.font-editorial {
+  font-family: var(--heading-font, inherit);
+}
+
+/* Bento Archive Design System */
+[data-design="bento"] {
+  --bg: #f1f5f3;
+  --panel: #ffffff;
+  --panel2: #e7efea;
+  --panel3: #d9e5de;
+  --text: #0f241c;
+  --muted: #527065;
+  --line: #d4e2da;
+  --line-strong: #b6cdc0;
+  --accent: #047857;
+  --accent-fg: #ffffff;
+  --accent-light: #d1fae5;
+  --heading-font: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --shadow: 0 14px 36px rgba(6, 78, 59, 0.06);
+  --r: 24px;
+}
+
+[data-design="bento"][data-theme="dark"],
+[data-design="bento"][data-theme="slate"],
+[data-design="bento"][data-theme="zinc"] {
+  --bg: #0b1411;
+  --panel: #111f1a;
+  --panel2: #182b24;
+  --panel3: #223b32;
+  --text: #ecfdf5;
+  --muted: #86b09f;
+  --line: #1f362d;
+  --line-strong: #2d4d41;
+  --accent: #10b981;
+  --accent-fg: #052e16;
+  --accent-light: #103227;
+}
+
+/* Neo Terminal Design System */
+[data-design="terminal"] {
+  --bg: #0c0e11;
+  --panel: #12161b;
+  --panel2: #1a2028;
+  --panel3: #252d38;
+  --text: #e6edf3;
+  --muted: #7d8590;
+  --line: #28303b;
+  --line-strong: #3d4756;
+  --accent: #22c55e;
+  --accent-fg: #052e16;
+  --accent-light: rgba(34, 197, 94, 0.14);
+  --heading-font: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --shadow: none;
+  --r: 8px;
+}
+
+[data-design="terminal"] body {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-design="bento"] article {
+  border-radius: 26px;
+  border-left-width: 4px;
+  border-left-color: var(--accent);
+}
+
+[data-design="terminal"] article {
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+[data-design="terminal"] article:hover {
+  transform: none;
+  border-color: var(--accent);
 }
 
 * {

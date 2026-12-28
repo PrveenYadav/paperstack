@@ -23,10 +23,14 @@ function checkRateLimit(key: string): { allowed: boolean; retryAfterSec: number 
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
-  const ip = req.headers.get("x-forwarded-for") || "guest";
-  const rateKey = userId || ip;
+  if (!userId) {
+    return NextResponse.json(
+      { error: "Sign in required to use Gemini AI features." },
+      { status: 401 }
+    );
+  }
 
-  const { allowed, retryAfterSec } = checkRateLimit(rateKey);
+  const { allowed, retryAfterSec } = checkRateLimit(userId);
   if (!allowed) {
     return NextResponse.json(
       {

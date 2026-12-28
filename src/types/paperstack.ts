@@ -31,6 +31,7 @@ export interface DocumentItem {
   content: string;
   pdfData?: string | null;
   mediaUrl?: string | null;
+  aiNotes?: string;
   favorite: boolean;
   isPublic: boolean;
   shareId: string | null;
@@ -39,4 +40,12 @@ export interface DocumentItem {
   tags: { tag: { id: string; name: string } }[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SavedAiNote {
+  id: string;
+  kind: "highlights" | "structure" | "continue" | "note";
+  prompt?: string;
+  content: string;
+  createdAt: string;
 }

@@ -26,6 +26,14 @@ export async function GET(
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
 
+  // Fallback if Prisma runtime client is stale (e.g., Windows file lock during dev)
+  if ((doc as Record<string, unknown>).aiNotes === undefined) {
+    const rows = await prisma.$queryRaw<Array<{ aiNotes: string }>>`
+      SELECT "aiNotes" FROM "Document" WHERE "id" = ${id} AND "userId" = ${userId} LIMIT 1
+    `;
+    return NextResponse.json({ ...doc, aiNotes: rows[0]?.aiNotes ?? "[]" });
+  }
+
   return NextResponse.json(doc);
 }
 
@@ -89,38 +97,68 @@ export async function PATCH(
         skipDuplicates: true,
       });
     }
+
+    // Remove any orphaned tags left without documents
+    await prisma.tag.deleteMany({
+      where: { userId, documents: { none: {} } },
+    });
   }
 
-  const updated = await prisma.document.update({
-    where: { id },
-    data: {
-      ...(body.title !== undefined ? { title: String(body.title) } : {}),
-      ...(body.description !== undefined
-        ? { description: String(body.description) }
-        : {}),
-      ...(body.content !== undefined ? { content: String(body.content) } : {}),
-      ...(body.pdfData !== undefined
-        ? { pdfData: body.pdfData ? String(body.pdfData) : null }
-        : {}),
-      ...(body.mediaUrl !== undefined
-        ? { mediaUrl: body.mediaUrl ? String(body.mediaUrl) : null }
-        : {}),
-      ...(typeof body.favorite === "boolean"
-        ? { favorite: body.favorite }
-        : {}),
-      ...(body.folderId !== undefined
-        ? { folderId: body.folderId ? String(body.folderId) : null }
-        : {}),
-      isPublic: nextIsPublic,
-      shareId: nextShareId,
-    },
-    include: {
-      folder: { select: { id: true, name: true, color: true } },
-      tags: { select: { tag: { select: { id: true, name: true } } } },
-    },
-  });
+  try {
+    const updated = await prisma.document.update({
+      where: { id },
+      data: {
+        ...(body.title !== undefined ? { title: String(body.title) } : {}),
+        ...(body.description !== undefined
+          ? { description: String(body.description) }
+          : {}),
+        ...(body.content !== undefined ? { content: String(body.content) } : {}),
+        ...(body.pdfData !== undefined
+          ? { pdfData: body.pdfData ? String(body.pdfData) : null }
+          : {}),
+        ...(body.mediaUrl !== undefined
+          ? { mediaUrl: body.mediaUrl ? String(body.mediaUrl) : null }
+          : {}),
+        ...(body.aiNotes !== undefined
+          ? { aiNotes: String(body.aiNotes) }
+          : {}),
+        ...(typeof body.favorite === "boolean"
+          ? { favorite: body.favorite }
+          : {}),
+        ...(body.folderId !== undefined
+          ? { folderId: body.folderId ? String(body.folderId) : null }
+          : {}),
+        isPublic: nextIsPublic,
+        shareId: nextShareId,
+      },
+      include: {
+        folder: { select: { id: true, name: true, color: true } },
+        tags: { select: { tag: { select: { id: true, name: true } } } },
+      },
+    });
 
-  return NextResponse.json(updated);
+    return NextResponse.json(updated);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Database update failed";
+    // Fallback if Prisma runtime client is stale and doesn't yet know `aiNotes`
+    if (body.aiNotes !== undefined && message.includes("Unknown argument `aiNotes`")) {
+      const aiNotesStr = String(body.aiNotes);
+      await prisma.$executeRaw`
+        UPDATE "Document"
+        SET "aiNotes" = ${aiNotesStr}, "updatedAt" = NOW()
+        WHERE "id" = ${id} AND "userId" = ${userId}
+      `;
+      const fallbackDoc = await prisma.document.findFirst({
+        where: { id, userId },
+        include: {
+          folder: { select: { id: true, name: true, color: true } },
+          tags: { select: { tag: { select: { id: true, name: true } } } },
+        },
+      });
+      return NextResponse.json({ ...fallbackDoc, aiNotes: aiNotesStr });
+    }
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }
 
 export async function DELETE(
@@ -143,5 +181,9 @@ export async function DELETE(
 
   await deleteFromImageKit(existing.mediaUrl);
   await prisma.document.delete({ where: { id } });
+  // Remove any orphaned tags left without documents
+  await prisma.tag.deleteMany({
+    where: { userId, documents: { none: {} } },
+  });
   return NextResponse.json({ ok: true });
 }

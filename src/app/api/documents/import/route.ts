@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { DocType } from "@/generated/prisma-v4";
+import { DocType } from "@prisma/client";
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();

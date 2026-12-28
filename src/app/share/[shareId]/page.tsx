@@ -4,7 +4,7 @@ import { renderMarkdown } from "@/lib/markdown";
 import { parseSheetData } from "@/components/SheetEditor";
 import { SlideViewer } from "@/components/SlideViewer";
 import { NotionPageEditor } from "@/components/NotionPageEditor";
-import TldrawCanvas from "@/components/TldrawCanvas";
+import CanvasEditor from "@/components/CanvasEditor";
 import Link from "next/link";
 
 export default async function PublicSharePage(
@@ -116,7 +116,7 @@ export default async function PublicSharePage(
             <NotionPageEditor value={doc.content} readOnly />
           ) : doc.type === "CANVAS" ? (
             <div className="w-full h-[80vh] min-h-[540px] rounded-[18px] border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden">
-              <TldrawCanvas value={doc.content} readOnly />
+              <CanvasEditor value={doc.content} readOnly />
             </div>
           ) : (
             <article
