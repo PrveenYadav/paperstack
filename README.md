@@ -67,11 +67,12 @@ Try Paperstack online:
 | :--- | :--- |
 | **Local-first guest mode** | Start immediately; documents and folders remain in browser storage until you sign in |
 | **Cloud sync** | Automatically import pending guest documents into PostgreSQL after first sign-in |
-| **Nine document formats** | Markdown, HTML, rich text, PDF, spreadsheet, slides, image, Notion-style block page, and visual canvas (Excalidraw, Miro/Fabric.js, tldraw) |
+| **Ten document formats** | Markdown, HTML, **Code**, rich text, PDF, spreadsheet, slides, image, Notion-style block page, and visual canvas (Excalidraw, Miro/Fabric.js, tldraw) |
 | **Library organization** | Multi-term relevance search (`⌘K` / `/`) with quick-jump dropdown, collapsible **Pinned** & **Recent Library** sections, sidebar note counts, folders, favorites, and auto-cleaned tags |
 | **4 full design systems** | Switch between **Publishing Desk** *(default)*, **Classic Studio**, **Bento Archive**, and **Neo Terminal** with zero-flash theme loading |
 | **Flexible workspace** | Switch grid density or list mode, preview/edit/split modes, zoom, width, and focus mode |
-| **Markdown authoring** | CodeMirror 6 editor with markdown syntax support and live HTML rendering |
+| **Markdown authoring** | CodeMirror 6 IDE with `marked` GFM + interactive inline HTML (`<details>`/`<summary>`), `highlight.js` syntax highlighting (190+ languages), and split-view **Sync Scroll** |
+| **IDE-grade Code notes** | Dedicated `CODE` format with `@codemirror/language-data` (100+ languages), smart auto-detection (incl. **TSX**/**JSX**), persistent per-note language, **VS Code shortcuts** (`Keys` menu), top-docked **Find & Replace**, and export to original extension / interactive `.html` / `.txt` |
 | **HTML authoring** | Sandboxed HTML preview with code and split-view editing |
 | **Rich text** | Tiptap formatting experience with links and underline support |
 | **PDF & universal imports** | Drag-and-drop PDF, Image, DOCX, PPTX, code, text, binary docs, and safe Microsoft OneNote (`.one`) text extraction (videos embedded via URL) |
@@ -276,7 +277,8 @@ The API uses a 60-second sliding window limited to **15 requests per key or IP**
 | `SLIDE` | 🎞️ | Markdown slide viewer | Presentation outline |
 | `IMAGE` | 🖼️ | Image zoom/viewer | ImageKit upload or media URL |
 | `PAGE` | 🧱 | Block page editor | Empty block page |
-| `CANVAS` | 🎨 | **Excalidraw** *(default)*, **Miro Board** (Fabric.js v7), or **tldraw** | Engine-tagged canvas JSON |
+| `CANVAS` | 🎨 | **Excalidraw** *(default)*, **Miro Board** (Fabric.js v7), or **tldraw** | Engine-tagged canvas JSON (exports interactive pan/zoom HTML) |
+| `CODE` | 💻 | CodeMirror 6 IDE (100+ languages, VS Code shortcuts, Find & Replace) | Raw code with auto-detected language (incl. TSX/JSX) |
 
 <details>
 <summary><strong>📝 Markdown</strong></summary>
@@ -438,7 +440,7 @@ flowchart TD
 | Authentication | Clerk |
 | Database | PostgreSQL / Neon |
 | ORM | Prisma 6 with generated client |
-| Markdown/HTML | CodeMirror 6 |
+| Markdown/HTML/Code | CodeMirror 6 (`@codemirror/language-data`), `marked`, `highlight.js` |
 | Rich text | Tiptap |
 | Canvas | Excalidraw (default), Fabric.js v7 (Miro Board), and optional tldraw |
 | Image delivery | ImageKit |
@@ -545,7 +547,7 @@ erDiagram
 The `DocType` enum supports:
 
 ```text
-MARKDOWN  HTML  RICHTEXT  PDF  SHEET  SLIDE  IMAGE  PAGE  CANVAS
+MARKDOWN  HTML  RICHTEXT  PDF  SHEET  SLIDE  IMAGE  PAGE  CANVAS  CODE
 ```
 
 All content is stored as text or serialized data:
