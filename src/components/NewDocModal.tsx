@@ -25,9 +25,16 @@ import {
   FilePlus2,
   LayoutGrid,
   CheckCircle2,
+  Code2,
 } from "lucide-react";
 import { DocType, FolderItem } from "@/types/paperstack";
 import { uploadImageWithImageKit } from "@/lib/imagekit";
+import { detectCodeLanguage } from "@/lib/codeLang";
+import {
+  parseDocxToHtml,
+  parsePptxToSlidesMarkdown,
+  parseXlsxToSheetData,
+} from "@/lib/officeParser";
 import { CodeEditor } from "./CodeEditor";
 
 interface NewDocModalProps {
@@ -57,6 +64,7 @@ const ALL_FORMATS: Array<{
   { type: "PAGE", label: "Block Page", desc: "Slash & toggles", color: "text-[#6d28d9]", Icon: Blocks },
   { type: "CANVAS", label: "Canvas", desc: "Excalidraw, Miro", color: "text-[#0f766e]", Icon: PenTool },
   { type: "HTML", label: "HTML", desc: "Live web markup", color: "text-[#2563eb]", Icon: FileCode2 },
+  { type: "CODE", label: "Code", desc: "IDE, 100+ langs", color: "text-[#059669]", Icon: Code2 },
   { type: "RICHTEXT", label: "Docs", desc: "Rich text editor", color: "text-[#0284c7]", Icon: Type },
   { type: "SHEET", label: "Sheets", desc: "Grid & tables", color: "text-[#16a34a]", Icon: Table2 },
   { type: "SLIDE", label: "Slides", desc: "Deck presenter", color: "text-[#ea580c]", Icon: Presentation },
@@ -84,6 +92,7 @@ export function NewDocModal({
   const [pdfFileName, setPdfFileName] = useState<string>("");
   const [isDragOver, setIsDragOver] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [contentMode, setContentMode] = useState<"write" | "upload">("write");
   const [submitting, setSubmitting] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
 
@@ -119,6 +128,26 @@ export function NewDocModal({
       };
       reader.onerror = () => setUploadingFile(false);
       reader.readAsDataURL(file);
+      return;
+    }
+
+    // Writeable + uploadable formats: load file straight into the editor
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    setUploadingFile(true);
+    try {
+      if (!title) setTitle(file.name);
+      if (ext === "docx") {
+        setContent(await parseDocxToHtml(file));
+      } else if (ext === "pptx") {
+        setContent(await parsePptxToSlidesMarkdown(file));
+      } else if (ext === "xlsx") {
+        setContent(JSON.stringify(await parseXlsxToSheetData(file)));
+      } else {
+        setContent((await file.text()).replace(/\u0000/g, ""));
+      }
+      setContentMode("write");
+    } finally {
+      setUploadingFile(false);
     }
   };
 
@@ -182,6 +211,8 @@ export function NewDocModal({
           finalContent = description.trim() || finalTitle;
         } else if (type === "PAGE") {
           finalContent = "";
+        } else if (type === "CODE") {
+          finalContent = `// ${finalTitle}\nconsole.log("Hello Paperstack");\n`;
         } else if (type === "CANVAS") {
           finalContent =
             canvasEngine === "miro"
@@ -388,7 +419,7 @@ export function NewDocModal({
           </div>
 
           {/* Gemini AI Draft Helper */}
-          {(type === "MARKDOWN" || type === "SLIDE" || type === "RICHTEXT") &&
+          {(type === "MARKDOWN" || type === "SLIDE" || type === "RICHTEXT" || type === "CODE") &&
             (isSignedIn ? (
               <div className="space-y-1">
                 <div className="flex items-center gap-2 p-1.5 pl-2.5 rounded-xl bg-[var(--panel2)]/70 border border-[var(--line)]">
@@ -533,20 +564,103 @@ export function NewDocModal({
               <code>/</code>), nested toggles, checklists, syntax-highlighted code blocks, and tables.
             </div>
           ) : (
-            <div className="flex flex-col h-[170px] sm:h-[195px] rounded-2xl border border-[var(--line)] overflow-hidden bg-[var(--panel)]">
-              <div className="px-3 py-1.5 border-b border-[var(--line)] bg-[var(--panel2)]/50 flex items-center justify-between text-[11px] text-[var(--muted)] shrink-0">
-                <span className="font-medium">
-                  Starting content · Syntax Highlighted
-                </span>
-                <span className="font-mono text-[10px]">UTF-8</span>
+            <div className="space-y-2">
+              <div className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--panel2)]/70 p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setContentMode("write")}
+                  className={`px-3 py-1 rounded-md transition ${
+                    contentMode === "write"
+                      ? "bg-[var(--panel)] text-[var(--text)] shadow-xs"
+                      : "text-[var(--muted)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  Write
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setContentMode("upload")}
+                  className={`px-3 py-1 rounded-md transition ${
+                    contentMode === "upload"
+                      ? "bg-[var(--panel)] text-[var(--text)] shadow-xs"
+                      : "text-[var(--muted)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  Upload file
+                </button>
               </div>
-              <div className="flex-1 min-h-0 flex flex-col">
-                <CodeEditor
+
+              {contentMode === "upload" ? (
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(true);
+                  }}
+                  onDragLeave={() => setIsDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(false);
+                    const f = e.dataTransfer.files?.[0];
+                    if (f) void processFile(f);
+                  }}
+                  className={`flex flex-col items-center justify-center gap-2 h-[165px] border-2 border-dashed rounded-2xl cursor-pointer transition ${
+                    isDragOver
+                      ? "border-[var(--accent)] bg-[var(--accent-light)]/40"
+                      : "border-[var(--line-strong)] bg-[var(--panel2)]/50 hover:border-[var(--accent)]"
+                  }`}
+                >
+                  {uploadingFile ? (
+                    <Loader2 className="w-6 h-6 animate-spin text-[var(--accent)]" />
+                  ) : (
+                    <>
+                      <Upload className="w-5 h-5 text-[var(--accent)]" />
+                      <span className="text-xs font-semibold">
+                        Drag &amp; drop a file to load into editor, or click to browse
+                      </span>
+                      <span className="text-[11px] text-[var(--muted)]">
+                        Auto-detects language &amp; opens in editor
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void processFile(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              ) : type === "HTML" || type === "MARKDOWN" || type === "CODE" || type === "SLIDE" ? (
+                <div className="flex flex-col h-[170px] sm:h-[195px] rounded-2xl border border-[var(--line)] overflow-hidden bg-[var(--panel)]">
+                  <div className="flex-1 min-h-0 flex flex-col">
+                    <CodeEditor
+                      value={content}
+                      language={
+                        type === "HTML"
+                          ? "html"
+                          : type === "CODE"
+                          ? detectCodeLanguage(content, title, description)
+                          : "markdown"
+                      }
+                      onChange={setContent}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <textarea
                   value={content}
-                  language={type === "HTML" ? "HTML" : "MARKDOWN"}
-                  onChange={setContent}
+                  onChange={(e) => setContent(e.target.value)}
+                  rows={5}
+                  placeholder={
+                    type === "SHEET"
+                      ? "Paste CSV rows (e.g. Name,Role,Status) or leave blank for a starter sheet…"
+                      : "Write your document content here, or leave blank to open in the Rich Text editor…"
+                  }
+                  className="w-full p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--panel)] text-xs outline-none focus:border-[var(--accent)] resize-none leading-relaxed"
                 />
-              </div>
+              )}
             </div>
           )}
 
