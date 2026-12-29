@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
@@ -34,6 +35,13 @@ import {
   getDocumentStats,
   renderMarkdown,
 } from "@/lib/markdown";
+import { detectCodeLanguage } from "@/lib/codeLang";
+import {
+  exportCanvasAsHtml,
+  exportCodeAsHtml,
+  exportNotionPageAsHtml,
+  getExtensionForLang,
+} from "@/lib/exportHtml";
 import { cacheDocument, clientCache, removeCachedDocument } from "@/lib/cache";
 import { uploadImageWithImageKit } from "@/lib/imagekit";
 import {
@@ -83,11 +91,17 @@ export function Workspace({ documentId }: { documentId: string }) {
   const [zoom, setZoom] = useState<number>(100);
   const [splitPct, setSplitPct] = useState<number>(50);
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  const [syncScroll, setSyncScroll] = useState(true);
+  const [codeLangOverride, setCodeLangOverride] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem(`paperstack-code-lang-${documentId}`);
+  });
 
   const [tocOpen, setTocOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [metaOpen, setMetaOpen] = useState(false);
+  const [codeExportOpen, setCodeExportOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -114,6 +128,8 @@ export function Workspace({ documentId }: { documentId: string }) {
   const wsBodyRef = useRef<HTMLDivElement>(null);
   const splitterRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const codeEditorRef = useRef<ReactCodeMirrorRef | null>(null);
+  const syncingScrollRef = useRef<"editor" | "preview" | null>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -274,12 +290,20 @@ export function Workspace({ documentId }: { documentId: string }) {
     localStorage.setItem(ZOOM_KEY, String(clamped));
   };
 
+  const detectedCodeLang = useMemo(() => {
+    if (!doc || doc.type !== "CODE") return "javascript";
+    return codeLangOverride || detectCodeLanguage(doc.content, doc.title, doc.description);
+  }, [codeLangOverride, doc]);
+
   const renderedHtml = useMemo(() => {
     if (!doc) return "";
     if (doc.type === "MARKDOWN") return renderMarkdown(doc.content || "");
+    if (doc.type === "CODE") {
+      return renderMarkdown(`\`\`\`${detectedCodeLang}\n${doc.content || ""}\n\`\`\``);
+    }
     if (doc.type === "RICHTEXT") return doc.content || "<p>Empty document</p>";
     return "";
-  }, [doc]);
+  }, [detectedCodeLang, doc]);
 
   const headings = useMemo(
     () => extractHeadingsFromHtml(renderedHtml),
@@ -408,9 +432,40 @@ export function Workspace({ documentId }: { documentId: string }) {
     showToast("Share URL copied");
   };
 
-  const handleExport = () => {
+  const triggerDownload = (data: string, filename: string, mime: string) => {
+    const blob = new Blob([data], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 800);
+  };
+
+  const handleExport = (codeFormat?: "original" | "html" | "txt") => {
     if (!doc) return;
     const base = (doc.title || "document").replace(/[\\/:*?"<>|]/g, "-");
+    if (doc.type === "CODE") {
+      if (!codeFormat) {
+        setCodeExportOpen((v) => !v);
+        return;
+      }
+      setCodeExportOpen(false);
+      if (codeFormat === "html") {
+        const html = exportCodeAsHtml(doc.title || "Code", doc.content || "", detectedCodeLang);
+        triggerDownload(html, `${base}.html`, "text/html");
+        showToast("Exported interactive code webpage");
+      } else if (codeFormat === "txt") {
+        triggerDownload(doc.content || "", `${base}.txt`, "text/plain");
+        showToast(`Exported ${base}.txt`);
+      } else {
+        const ext = getExtensionForLang(detectedCodeLang);
+        const filename = base.toLowerCase().endsWith(`.${ext}`) ? base : `${base}.${ext}`;
+        triggerDownload(doc.content || "", filename, "text/plain");
+        showToast(`Exported ${filename}`);
+      }
+      return;
+    }
     if (doc.type === "PDF") {
       if (doc.pdfData) {
         const a = document.createElement("a");
@@ -443,6 +498,30 @@ export function Workspace({ documentId }: { documentId: string }) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 800);
       showToast("Exported CSV");
+      return;
+    }
+    if (doc.type === "PAGE") {
+      const html = exportNotionPageAsHtml(doc.title || "Notion Page", doc.content || "[]");
+      const blob = new Blob([html], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${base}.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 800);
+      showToast("Exported interactive webpage");
+      return;
+    }
+    if (doc.type === "CANVAS") {
+      const html = exportCanvasAsHtml(doc.title || "Canvas", doc.content || "{}");
+      const blob = new Blob([html], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${base}.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 800);
+      showToast("Exported interactive canvas webpage");
       return;
     }
     const ext = doc.type === "MARKDOWN" || doc.type === "SLIDE" ? "md" : "html";
@@ -1049,13 +1128,37 @@ export function Workspace({ documentId }: { documentId: string }) {
               </button>
             )}
 
-            <button
-              onClick={handleExport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--panel)] text-xs font-semibold hover:bg-[var(--panel2)]"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export</span>
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => handleExport()}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--panel)] text-xs font-semibold hover:bg-[var(--panel2)]"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export</span>
+              </button>
+              {codeExportOpen && doc.type === "CODE" && (
+                <div className="absolute right-0 mt-2 w-56 bg-[var(--panel)] border border-[var(--line)] rounded-xl shadow-2xl p-1.5 z-50 grid gap-0.5 text-xs">
+                  <button
+                    onClick={() => handleExport("original")}
+                    className="px-3 py-2 rounded-lg text-left font-semibold hover:bg-[var(--panel2)]"
+                  >
+                    Original (.{getExtensionForLang(detectedCodeLang)})
+                  </button>
+                  <button
+                    onClick={() => handleExport("html")}
+                    className="px-3 py-2 rounded-lg text-left font-semibold hover:bg-[var(--panel2)]"
+                  >
+                    Interactive Webpage (.html)
+                  </button>
+                  <button
+                    onClick={() => handleExport("txt")}
+                    className="px-3 py-2 rounded-lg text-left font-semibold hover:bg-[var(--panel2)]"
+                  >
+                    Plain Text (.txt)
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               onClick={() => setDeleteOpen(true)}
@@ -1158,9 +1261,26 @@ export function Workspace({ documentId }: { documentId: string }) {
                     : "TLDRAW CANVAS"
                   : doc.type === "SLIDE"
                   ? "SLIDES MARKDOWN (--- BETWEEN SLIDES)"
+                  : doc.type === "CODE"
+                  ? "CODE IDE (100+ LANGUAGES)"
                   : "CODEMIRROR EDITOR"}
               </span>
               <div className="flex items-center gap-2">
+                {mode === "split" &&
+                  (doc.type === "MARKDOWN" || doc.type === "HTML" || doc.type === "SLIDE") && (
+                    <button
+                      type="button"
+                      onClick={() => setSyncScroll((v) => !v)}
+                      title="Synchronize editor & preview scrolling"
+                      className={`px-2 py-1 rounded-md border text-[10px] font-semibold transition ${
+                        syncScroll
+                          ? "bg-[var(--accent-light)] border-[var(--accent)]/40 text-[var(--accent)]"
+                          : "bg-[var(--panel2)] border-[var(--line)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      Sync Scroll {syncScroll ? "ON" : "OFF"}
+                    </button>
+                  )}
                 {(doc.type === "MARKDOWN" ||
                   doc.type === "RICHTEXT" ||
                   doc.type === "SLIDE") && (
@@ -1229,8 +1349,42 @@ export function Workspace({ documentId }: { documentId: string }) {
               </div>
             ) : (
               <CodeEditor
+                editorRef={codeEditorRef}
                 value={doc.content}
-                language={doc.type === "HTML" ? "HTML" : "MARKDOWN"}
+                language={
+                  doc.type === "HTML"
+                    ? "html"
+                    : doc.type === "CODE"
+                    ? detectedCodeLang
+                    : "markdown"
+                }
+                onLanguageChange={(nextLang) => {
+                  if (doc.type === "CODE") {
+                    setCodeLangOverride(nextLang);
+                    localStorage.setItem(`paperstack-code-lang-${documentId}`, nextLang);
+                    // Also persist in description so it survives across devices/sessions
+                    const nextDesc = `Imported ${nextLang} file`;
+                    const updated = { ...doc, description: nextDesc };
+                    setDoc(updated);
+                    cacheDocument(updated);
+                    scheduleSave({ description: nextDesc });
+                  }
+                }}
+                onScrollRatio={(ratio) => {
+                  if (!syncScroll || mode !== "split") return;
+                  if (syncingScrollRef.current === "preview") return;
+                  const pv = previewRef.current;
+                  if (!pv) return;
+                  const max = pv.scrollHeight - pv.clientHeight;
+                  if (max <= 0) return;
+                  syncingScrollRef.current = "editor";
+                  pv.scrollTop = ratio * max;
+                  setTimeout(() => {
+                    if (syncingScrollRef.current === "editor") {
+                      syncingScrollRef.current = null;
+                    }
+                  }, 50);
+                }}
                 onChange={(val) => {
                   const updated = { ...doc, content: val };
                   setDoc(updated);
@@ -1429,6 +1583,23 @@ export function Workspace({ documentId }: { documentId: string }) {
             {/* Preview Viewport */}
             <div
               ref={previewRef}
+              onScroll={() => {
+                if (!syncScroll || mode !== "split") return;
+                if (syncingScrollRef.current === "editor") return;
+                const pv = previewRef.current;
+                const scroller = codeEditorRef.current?.view?.scrollDOM;
+                if (!pv || !scroller) return;
+                const pvMax = pv.scrollHeight - pv.clientHeight;
+                const edMax = scroller.scrollHeight - scroller.clientHeight;
+                if (pvMax <= 0 || edMax <= 0) return;
+                syncingScrollRef.current = "preview";
+                scroller.scrollTop = (pv.scrollTop / pvMax) * edMax;
+                setTimeout(() => {
+                  if (syncingScrollRef.current === "preview") {
+                    syncingScrollRef.current = null;
+                  }
+                }, 50);
+              }}
               className={`flex-1 flex flex-col overflow-y-auto subtle-scrollbar ${
                 isFullCanvasType
                   ? focusMode
@@ -1460,17 +1631,34 @@ export function Workspace({ documentId }: { documentId: string }) {
                 ) : doc.type === "PDF" ? (
                   pdfBlobUrl ? (
                     <div
-                      className={`w-full flex-1 bg-[#525659] overflow-hidden ${
+                      className={`w-full flex-1 flex flex-col bg-[#525659] overflow-hidden ${
                         focusMode
                           ? "h-full"
-                          : "min-h-[480px] rounded-[16px] border border-[var(--line)] shadow-[var(--shadow)]"
+                          : "min-h-[520px] rounded-[16px] border border-[var(--line)] shadow-[var(--shadow)]"
                       }`}
                     >
-                      <iframe
-                        title="PDF preview"
-                        src={pdfBlobUrl}
-                        className="w-full h-full border-0 block"
-                      />
+                      <object
+                        data={pdfBlobUrl}
+                        type="application/pdf"
+                        className="w-full flex-1 min-h-[480px] block"
+                      >
+                        <iframe
+                          title="PDF preview"
+                          src={pdfBlobUrl}
+                          className="w-full h-full min-h-[480px] border-0 block"
+                        />
+                      </object>
+                      <div className="px-3 py-1.5 bg-[var(--panel)] border-t border-[var(--line)] flex items-center justify-between text-[11px] text-[var(--muted)]">
+                        <span>PDF Viewer</span>
+                        <a
+                          href={pdfBlobUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[var(--accent)] font-semibold hover:underline"
+                        >
+                          Open in new tab
+                        </a>
+                      </div>
                     </div>
                   ) : (
                     <div className="bg-[var(--panel)] border border-dashed border-[var(--line-strong)] rounded-[18px] p-10 text-center text-[var(--muted)] shadow-[var(--shadow)] m-auto max-w-md">

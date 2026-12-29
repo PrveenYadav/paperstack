@@ -7,7 +7,8 @@ export type DocType =
   | "SLIDE"
   | "IMAGE"
   | "PAGE"
-  | "CANVAS";
+  | "CANVAS"
+  | "CODE";
 
 export interface FolderItem {
   id: string;

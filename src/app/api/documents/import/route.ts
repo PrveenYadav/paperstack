@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
     "IMAGE",
     "PAGE",
     "CANVAS",
+    "CODE",
   ]);
 
   const created = await prisma.document.createMany({

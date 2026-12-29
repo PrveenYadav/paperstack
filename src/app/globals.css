@@ -188,6 +188,236 @@
   border-color: var(--accent);
 }
 
+/* Interactive Markdown <details> / <summary> Accordions */
+.prose details {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 10px 0;
+  background: var(--panel2);
+}
+
+.prose details[open] {
+  background: var(--panel);
+}
+
+.prose summary {
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prose summary::-webkit-details-marker {
+  display: none;
+}
+
+.prose summary::before {
+  content: "▸";
+  display: inline-block;
+  color: var(--accent);
+  transition: transform 0.15s ease;
+}
+
+.prose details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+/* Highlight.js One-Dark Syntax Theme for Markdown Code Blocks */
+.code-box {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin: 14px 0;
+  background: #0f131a;
+}
+
+.code-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: #171c26;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ca3af;
+}
+
+.copy-code-btn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
+  font-size: 11px;
+  font-weight: 600;
+  border: 0;
+  transition: background 0.15s ease;
+}
+
+.copy-code-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.code-box pre {
+  margin: 0 !important;
+  padding: 14px !important;
+  background: #0f131a !important;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.hljs { color: #abb2bf; background: transparent; }
+.hljs-comment, .hljs-quote { color: #6b7280; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-addition { color: #c678dd; }
+.hljs-number, .hljs-string, .hljs-meta .hljs-string, .hljs-literal, .hljs-doctag, .hljs-regexp { color: #98c379; }
+.hljs-title, .hljs-section, .hljs-name, .hljs-selector-id, .hljs-selector-class { color: #61afef; }
+.hljs-attribute, .hljs-attr, .hljs-variable, .hljs-template-variable, .hljs-class .hljs-title, .hljs-type { color: #e5c07b; }
+.hljs-symbol, .hljs-bullet, .hljs-subst, .hljs-meta, .hljs-link { color: #56b6c2; }
+.hljs-built_in, .hljs-deletion { color: #e06c75; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: bold; }
+
+/* Theme-Aware Thin Scrollbars for CodeMirror & Preview */
+.cm-scroller::-webkit-scrollbar,
+.code-box pre::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.cm-scroller::-webkit-scrollbar-track,
+.code-box pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cm-scroller::-webkit-scrollbar-thumb,
+.code-box pre::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+
+.cm-scroller,
+.code-box pre {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Production-Ready VS Code Style Find & Replace Panel for CodeMirror */
+.cm-panels.cm-panels-top {
+  background: var(--panel) !important;
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  z-index: 20;
+}
+
+.cm-panel.cm-search {
+  padding: 10px 14px !important;
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  font-family: var(--app-font, system-ui, sans-serif) !important;
+  font-size: 12.5px !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cm-panel.cm-search br {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.cm-panel.cm-search input.cm-textfield {
+  background: var(--panel2) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  font-size: 12.5px !important;
+  min-width: 175px;
+  outline: none;
+}
+
+.cm-panel.cm-search input.cm-textfield:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.cm-panel.cm-search button.cm-button {
+  background: var(--panel2) !important;
+  background-image: none !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-transform: capitalize;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cm-panel.cm-search button.cm-button:hover {
+  border-color: var(--accent) !important;
+  background: var(--accent-light) !important;
+  color: var(--accent) !important;
+}
+
+.cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px !important;
+  color: var(--muted) !important;
+  cursor: pointer;
+  user-select: none;
+  padding: 2px 4px;
+}
+
+.cm-panel.cm-search input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+}
+
+.cm-panel.cm-search button[name="close"] {
+  position: static !important;
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--line) !important;
+  background: var(--panel2) !important;
+  color: var(--text) !important;
+  font-size: 16px !important;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cm-panel.cm-search button[name="close"]:hover {
+  background: var(--danger) !important;
+  border-color: var(--danger) !important;
+  color: #fff !important;
+}
+
+.cm-searchMatch {
+  background-color: color-mix(in srgb, var(--accent) 24%, transparent) !important;
+  border-radius: 3px;
+}
+
+.cm-searchMatch-selected {
+  background-color: color-mix(in srgb, var(--accent) 45%, transparent) !important;
+  outline: 1px solid var(--accent);
+  border-radius: 3px;
+}
+
 * {
   box-sizing: border-box;
 }

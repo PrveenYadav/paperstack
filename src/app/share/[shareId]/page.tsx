@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { renderMarkdown } from "@/lib/markdown";
+import { detectCodeLanguage } from "@/lib/codeLang";
 import { parseSheetData } from "@/components/SheetEditor";
 import { SlideViewer } from "@/components/SlideViewer";
 import { NotionPageEditor } from "@/components/NotionPageEditor";
@@ -118,6 +119,19 @@ export default async function PublicSharePage(
             <div className="w-full h-[80vh] min-h-[540px] rounded-[18px] border border-[var(--line)] shadow-[var(--shadow)] overflow-hidden">
               <CanvasEditor value={doc.content} readOnly />
             </div>
+          ) : (doc.type as string) === "CODE" ? (
+            <article
+              className="prose"
+              dangerouslySetInnerHTML={{
+                __html: renderMarkdown(
+                  `\`\`\`${detectCodeLanguage(
+                    doc.content || "",
+                    doc.title || "",
+                    doc.description || ""
+                  )}\n${doc.content || ""}\n\`\`\``
+                ),
+              }}
+            />
           ) : (
             <article
               className="prose"

@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
     if (
       type &&
-      ["MARKDOWN", "HTML", "RICHTEXT", "PDF", "SHEET", "SLIDE", "IMAGE", "PAGE", "CANVAS"].includes(
+      ["MARKDOWN", "HTML", "RICHTEXT", "PDF", "SHEET", "SLIDE", "IMAGE", "PAGE", "CANVAS", "CODE"].includes(
         type.toUpperCase()
       )
     ) {
@@ -97,6 +97,7 @@ export async function POST(req: NextRequest) {
     "IMAGE",
     "PAGE",
     "CANVAS",
+    "CODE",
   ].includes(rawType)
     ? (rawType as DocType)
     : "MARKDOWN";

@@ -23,6 +23,7 @@ import {
   Blocks,
   ChevronRight,
   PenTool,
+  Code2,
 } from "lucide-react";
 import { DocType, FolderItem, TagItem } from "@/types/paperstack";
 import { getFolderIconComponent, parseFolderStyle } from "@/lib/folderMeta";
@@ -175,6 +176,7 @@ export function Sidebar({
           { label: "Pages", countKey: "PAGE", icon: Blocks, filter: { kind: "type", value: "PAGE" } as NavFilter, active: isNavActive("type", "PAGE") },
           { label: "Canvas", countKey: "CANVAS", icon: PenTool, filter: { kind: "type", value: "CANVAS" } as NavFilter, active: isNavActive("type", "CANVAS") },
           { label: "Markdown", countKey: "MARKDOWN", icon: FileText, filter: { kind: "type", value: "MARKDOWN" } as NavFilter, active: isNavActive("type", "MARKDOWN") },
+          { label: "Code", countKey: "CODE", icon: Code2, filter: { kind: "type", value: "CODE" } as NavFilter, active: isNavActive("type", "CODE") },
           { label: "HTML", countKey: "HTML", icon: FileCode2, filter: { kind: "type", value: "HTML" } as NavFilter, active: isNavActive("type", "HTML") },
           { label: "Docs", countKey: "RICHTEXT", icon: Type, filter: { kind: "type", value: "RICHTEXT" } as NavFilter, active: isNavActive("type", "RICHTEXT") },
           { label: "Sheets", countKey: "SHEET", icon: Table2, filter: { kind: "type", value: "SHEET" } as NavFilter, active: isNavActive("type", "SHEET") },

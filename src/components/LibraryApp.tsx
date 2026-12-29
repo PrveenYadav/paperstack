@@ -42,6 +42,7 @@ import {
   ChevronRight,
   X,
   PenTool,
+  Code2,
 } from "lucide-react";
 import { Sidebar, NavFilter } from "./Sidebar";
 import { NewDocModal } from "./NewDocModal";
@@ -57,7 +58,7 @@ import { uploadImageWithImageKit } from "@/lib/imagekit";
 import { parseSheetData } from "./SheetEditor";
 import { parsePageBlocks } from "./NotionPageEditor";
 import { TldrawMiniPreview } from "./TldrawMiniPreview";
-import { parseDocxToHtml, parsePptxToSlidesMarkdown } from "@/lib/officeParser";
+import { parseDocxToHtml, parsePptxToSlidesMarkdown, parseXlsxToSheetData } from "@/lib/officeParser";
 import { getFolderIconComponent, parseFolderStyle } from "@/lib/folderMeta";
 import {
   clearGuestStorage,
@@ -88,6 +89,7 @@ const TYPE_META: Record<
   PDF: { label: "PDF", Icon: FileSpreadsheet },
   PAGE: { label: "PAGE", Icon: Blocks },
   CANVAS: { label: "CANVAS", Icon: PenTool },
+  CODE: { label: "CODE", Icon: Code2 },
 };
 
 export function LibraryApp() {
@@ -655,6 +657,8 @@ export function LibraryApp() {
         ? "SLIDE"
         : ["doc", "docx", "odt", "rtf", "one", "onetoc2", "onepkg"].includes(ext)
         ? "RICHTEXT"
+        : CODE_EXT_LANG[ext]
+        ? "CODE"
         : "MARKDOWN";
       const title = file.name.replace(/\.[^.]+$/, "") || file.name;
       const sizeKb = Math.max(1, Math.round(file.size / 1024));
@@ -707,7 +711,7 @@ export function LibraryApp() {
               title,
               description: "Imported PDF",
               type: "PDF",
-              content: file.name,
+              content: "",
               pdfData,
               folderId: null,
               tags: [],
@@ -722,7 +726,7 @@ export function LibraryApp() {
                 title,
                 description: "Imported PDF",
                 type: "PDF",
-                content: file.name,
+                content: "",
                 pdfData,
               }),
             });
@@ -746,6 +750,10 @@ export function LibraryApp() {
           } else if (ext === "pptx") {
             content = sanitizeText(await parsePptxToSlidesMarkdown(file));
             description = "Imported PowerPoint deck";
+          } else if (ext === "xlsx") {
+            const rows = await parseXlsxToSheetData(file);
+            content = JSON.stringify(rows);
+            description = `Imported Excel sheet (${rows.length} rows)`;
           } else if (ONENOTE_EXTS.has(ext)) {
             description = `Imported OneNote (.${ext}) • ${sizeKb} KB`;
             // OneNote stores rich text internally as UTF-16LE (and some ASCII/UTF-8 metadata).
@@ -783,8 +791,8 @@ export function LibraryApp() {
             const rawText = sanitizeText(await file.text());
             if (type === "SHEET") {
               content = JSON.stringify(parseSheetData(rawText));
-            } else if (CODE_EXT_LANG[ext]) {
-              content = `# ${title}\n\n\`\`\`${CODE_EXT_LANG[ext]}\n${rawText}\n\`\`\``;
+            } else if (type === "CODE" && CODE_EXT_LANG[ext]) {
+              content = rawText;
               description = `Imported ${CODE_EXT_LANG[ext]} file`;
             } else {
               content = rawText;
@@ -1752,14 +1760,7 @@ export function LibraryApp() {
                           </table>
                         </div>
                       ) : doc.type === "PDF" ? (
-                        doc.content && doc.content.trim() ? (
-                          <div className="p-3 h-full">
-                            <div
-                              className="mini-prose"
-                              dangerouslySetInnerHTML={{ __html: doc.content }}
-                            />
-                          </div>
-                        ) : !doc.id.startsWith("local-") ? (
+                        !doc.id.startsWith("local-") ? (
                           <div className="w-full h-full overflow-hidden bg-white">
                             <iframe
                               title={doc.title}
@@ -1773,6 +1774,13 @@ export function LibraryApp() {
                               title={doc.title}
                               src={doc.pdfData}
                               className="w-full h-full border-0 pointer-events-none bg-white"
+                            />
+                          </div>
+                        ) : doc.content && doc.content.trim() ? (
+                          <div className="p-3 h-full">
+                            <div
+                              className="mini-prose"
+                              dangerouslySetInnerHTML={{ __html: doc.content }}
                             />
                           </div>
                         ) : (
@@ -1796,7 +1804,9 @@ export function LibraryApp() {
                             className="mini-prose"
                             dangerouslySetInnerHTML={{
                               __html:
-                                doc.type === "MARKDOWN" || doc.type === "SLIDE"
+                                doc.type === "CODE"
+                                  ? renderMarkdown("```\n" + (doc.content || "").slice(0, 800) + "\n```")
+                                  : doc.type === "MARKDOWN" || doc.type === "SLIDE"
                                   ? renderMarkdown(
                                       (doc.content || "").split(/\r?\n---\r?\n/)[0]
                                     )

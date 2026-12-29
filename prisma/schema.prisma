@@ -18,6 +18,7 @@ enum DocType {
   IMAGE
   PAGE
   CANVAS
+  CODE
 }
 
 model Folder {
