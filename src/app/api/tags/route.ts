@@ -9,18 +9,17 @@ export async function GET() {
   }
 
   try {
-    // Clean up orphaned tags that no longer belong to any document
-    await prisma.tag.deleteMany({
-      where: { userId, documents: { none: {} } },
-    });
-
     const tags = await prisma.tag.findMany({
       where: { userId, documents: { some: {} } },
       include: { _count: { select: { documents: true } } },
       orderBy: { name: "asc" },
     });
 
-    return NextResponse.json(tags);
+    return NextResponse.json(tags, {
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
     console.error("[GET /api/tags]", err);
     return NextResponse.json(

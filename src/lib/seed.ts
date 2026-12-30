@@ -1,8 +1,15 @@
 import { prisma } from "./prisma";
 
+// In-memory cache so we don't hit PostgreSQL on every GET /api/documents
+const seededUsers = new Set<string>();
+
 export async function ensureStarterDocuments(userId: string) {
+  if (seededUsers.has(userId)) return;
   const count = await prisma.document.count({ where: { userId } });
-  if (count > 0) return;
+  if (count > 0) {
+    seededUsers.add(userId);
+    return;
+  }
 
   const starterFolder = await prisma.folder.create({
     data: {

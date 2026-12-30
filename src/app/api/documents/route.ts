@@ -69,7 +69,11 @@ export async function GET(req: NextRequest) {
       orderBy: { updatedAt: "desc" },
     });
 
-    return NextResponse.json(documents);
+    return NextResponse.json(documents, {
+      headers: {
+        "Cache-Control": "private, max-age=10, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
     console.error("[GET /api/documents]", err);
     return NextResponse.json(

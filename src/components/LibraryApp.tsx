@@ -1522,6 +1522,7 @@ export function LibraryApp() {
                     )}
                     <article
                     draggable
+                    onMouseEnter={() => router.prefetch(`/doc/${doc.id}`)}
                     onDragStart={(e) => {
                       e.dataTransfer.setData("text/paperstack-doc-id", doc.id);
                       e.dataTransfer.effectAllowed = "move";

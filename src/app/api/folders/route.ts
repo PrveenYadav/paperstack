@@ -15,7 +15,11 @@ export async function GET() {
       orderBy: { name: "asc" },
     });
 
-    return NextResponse.json(folders);
+    return NextResponse.json(folders, {
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
     console.error("[GET /api/folders]", err);
     return NextResponse.json(
