@@ -45,17 +45,17 @@ Try Paperstack online:
 ┌──────────────────────────────────────────────────────────────────────┐
 │  Paperstack                                                          │
 ├───────────────┬──────────────────────────────────────────────────────┤
-│               │  Document Toolbar                                   │
+│               │  Document Toolbar                                    │
 │  Sidebar      ├──────────────────────┬───────────────────────────────┤
 │               │                      │                               │
 │  All Notes    │  Editor / Canvas     │  Preview / Reading View       │
 │  Favorites    │                      │                               │
-│  Shared       │  Markdown  •  HTML   │  Live Preview  •  Fullscreen │
+│  Shared       │  Markdown  •  HTML   │  Live Preview  •  Fullscreen  │
 │  Folders      │  Docs      •  Sheets │  Table of Contents • AI       │
-│  Tags         │  Slides    •  PDF    │  Share  •  Export  •  Delete │
+│  Tags         │  Slides    •  PDF    │  Share  •  Export  •  Delete  │
 │               │  Images    •  Canvas │                               │
 ├───────────────┴──────────────────────┴───────────────────────────────┤
-│  Search  •  Sort  •  Grid/List  •  Upload  •  Import/Export         │
+│  Search  •  Sort  •  Grid/List  •  Upload  •  Import/Export          │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
