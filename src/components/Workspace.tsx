@@ -105,6 +105,7 @@ export function Workspace({ documentId }: { documentId: string }) {
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [goingBack, setGoingBack] = useState(false);
   const [togglingShare, setTogglingShare] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
@@ -831,15 +832,31 @@ export function Workspace({ documentId }: { documentId: string }) {
 
   return (
     <div className="fixed inset-0 bg-[var(--bg)] flex flex-col z-40">
+      {/* Global Top Progress Bar during navigation / deleting */}
+      {(goingBack || deleting || uploadingPdf || uploadingImg) && (
+        <div className="fixed top-0 left-0 right-0 h-[3px] z-[100] overflow-hidden bg-[var(--accent-light)] pointer-events-none">
+          <div className="h-full w-1/3 bg-[var(--accent)] animate-[ps-progress_1.05s_ease-in-out_infinite]" />
+        </div>
+      )}
+
       {/* Top Workspace Navigation (hidden in Focus Mode) */}
       {!focusMode && (
         <header className="no-print h-[58px] flex items-center gap-2 px-3 md:px-4 bg-[var(--panel)] border-b border-[var(--line)] shrink-0">
           <button
-            onClick={() => router.push("/")}
+            disabled={goingBack}
+            onClick={() => {
+              if (goingBack) return;
+              setGoingBack(true);
+              router.push("/");
+            }}
             title="Back to Library"
-            className="w-9 h-9 rounded-xl border border-[var(--line)] grid place-items-center hover:bg-[var(--panel2)] shrink-0"
+            className="w-9 h-9 rounded-xl border border-[var(--line)] grid place-items-center hover:bg-[var(--panel2)] shrink-0 disabled:opacity-60"
           >
-            <ArrowLeft className="w-4 h-4" />
+            {goingBack ? (
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
+            ) : (
+              <ArrowLeft className="w-4 h-4" />
+            )}
           </button>
 
           <input

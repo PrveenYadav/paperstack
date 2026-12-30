@@ -127,7 +127,15 @@ export function LibraryApp() {
   const [libraryOpen, setLibraryOpen] = useState(true);
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchActiveIdx, setSearchActiveIdx] = useState(0);
+  const [navigatingDocId, setNavigatingDocId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const openDocument = (doc: DocumentItem) => {
+    if (navigatingDocId) return; // Prevent double/multiple clicks
+    setNavigatingDocId(doc.id);
+    cacheDocument(doc);
+    router.push(`/doc/${doc.id}`);
+  };
 
   // Global Cmd/Ctrl+K and `/` search shortcut
   useEffect(() => {
@@ -928,6 +936,13 @@ export function LibraryApp() {
 
   return (
     <div className="min-h-screen flex">
+      {/* Top Indeterminate Progress Bar while opening a note or syncing */}
+      {(navigatingDocId || syncing) && (
+        <div className="fixed top-0 left-0 right-0 h-[3px] z-[100] overflow-hidden bg-[var(--accent-light)] pointer-events-none">
+          <div className="h-full w-1/3 bg-[var(--accent)] animate-[ps-progress_1.05s_ease-in-out_infinite]" />
+        </div>
+      )}
+
       <Sidebar
         activeFilter={filter}
         onSelectFilter={(f) => {
@@ -1002,9 +1017,8 @@ export function LibraryApp() {
                 } else if (e.key === "Enter" && search.trim() && topHits[searchActiveIdx]) {
                   e.preventDefault();
                   const hit = topHits[searchActiveIdx];
-                  cacheDocument(hit);
                   setSearchFocused(false);
-                  router.push(`/doc/${hit.id}`);
+                  openDocument(hit);
                 } else if (e.key === "Escape") {
                   setSearch("");
                   setSearchFocused(false);
@@ -1060,9 +1074,8 @@ export function LibraryApp() {
                         type="button"
                         onMouseDown={(e) => {
                           e.preventDefault();
-                          cacheDocument(hit);
                           setSearchFocused(false);
-                          router.push(`/doc/${hit.id}`);
+                          openDocument(hit);
                         }}
                         className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${
                           active
@@ -1513,14 +1526,21 @@ export function LibraryApp() {
                       e.dataTransfer.setData("text/paperstack-doc-id", doc.id);
                       e.dataTransfer.effectAllowed = "move";
                     }}
-                    onClick={() => {
-                      cacheDocument(doc);
-                      router.push(`/doc/${doc.id}`);
-                    }}
+                    onClick={() => openDocument(doc)}
                     className={`group relative bg-[var(--panel)] border rounded-[18px] p-4 flex flex-col shadow-[var(--shadow)] cursor-pointer transition duration-150 hover:-translate-y-0.5 hover:border-[var(--accent)]/50 ${
+                      navigatingDocId === doc.id ? "opacity-75 pointer-events-none ring-2 ring-[var(--accent)]" : ""
+                    } ${
                       isPinned ? "border-[var(--accent)]/40" : "border-[var(--line)]"
                     } ${gridMode === "list" ? "min-h-[110px]" : "min-h-[275px]"}`}
                   >
+                    {navigatingDocId === doc.id && (
+                      <div className="absolute inset-0 z-30 rounded-[18px] bg-[var(--panel)]/65 backdrop-blur-[2px] flex items-center justify-center">
+                        <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--text)] text-[var(--bg)] text-xs font-bold shadow-lg">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Opening…</span>
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
