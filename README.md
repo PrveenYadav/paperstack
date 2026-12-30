@@ -82,6 +82,7 @@ Try Paperstack online:
 | **Gemini AI & saved notes** | Auth-gated AI highlights, restructuring, drafting, and Q&A — auto-saved per document (`aiNotes`) with multi-line Markdown notes, delete confirmation modals, and format-aware append/apply |
 | **Public sharing** | Publish cloud documents through read-only share links |
 | **Backup tools** | Export and restore the library in JSON form |
+| **Fast UX & caching** | Hover route prefetching, instant top progress bar, App Router skeletons, double-click locks, memoized seeding, and private `stale-while-revalidate` API caching |
 | **Responsive UI** | Adaptive desktop, tablet, and mobile headers, bottom docks, and modals |
 
 <details>
